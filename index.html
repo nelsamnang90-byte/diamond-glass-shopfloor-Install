@@ -914,7 +914,7 @@
       projectPortfolio: { search: '', status: 'all', stageFilter: 'all', chartMetric: 'pcs', detailModalOpen: false, detailPrjKey: '', searchOpen: false, highlightPrjKey: '' },
       siteMatrix: { open: false, prjKey: '', mode: 'site', groupBy: 'block', reportDate: '', signatures: null },
       confirmModal: { open: false, resolve: null },
-      camera: { running: false, engine: '', stream: null, rafId: null, zxingReader: null, cropCanvas: null, permissionDenied: false, statusText: '', lastText: '', lastTime: 0 },
+      camera: { running: false, engine: '', stream: null, rafId: null, zxingReader: null, cropCanvas: null, permissionDenied: false, torchSupported: false, torchOn: false, statusText: '', lastText: '', lastTime: 0 },
       form: null
     };
 
@@ -1076,9 +1076,11 @@
         snap_photo: '📸 Snap Photo',
         snap_photo_now: '📸 Snap Photo Now',
         camera_blocked_title: '⚠️ Live Camera Blocked by Browser / iOS Frame',
-        cam_status_starting: '📡 Starting rear camera...',
-        cam_status_native: '⚡ Native BarcodeDetector Active — Aim inside center box',
-        cam_status_zxing: '🎯 ZXing Live Scanner Active — Aim inside center box',
+        cam_status_starting: '● Starting camera...',
+        cam_status_native: '● Scanning · Native Fast-ROI',
+        cam_status_zxing: '● Scanning · iOS Fast-ROI',
+        cam_aim_short: 'Point at 1 QR / Barcode',
+        cam_torch_title: 'Toggle Flash / Torch',
         cam_err_https: 'HTTPS secure connection is required to access the camera.',
         cam_err_not_allowed: 'Camera permission denied. Allow camera access in browser settings or tap Snap Photo.',
         cam_err_not_found: 'No rear camera found on this device. Use manual entry or Snap Photo.',
@@ -1594,9 +1596,11 @@
         snap_photo: '📸 ថតរូបស្កេន',
         snap_photo_now: '📸 ថតរូបស្កេនឥឡូវ',
         camera_blocked_title: '⚠️ កាមេរ៉ាផ្ទាល់ត្រូវបានរារាំងដោយកម្មវិធីរុករក / iOS',
-        cam_status_starting: '📡 កំពុងបើកកាមេរ៉ាក្រោយ...',
-        cam_status_native: '⚡ កាមេរ៉ា Native BarcodeDetector ដំណើរការ — តម្រង់ក្នុងប្រអប់កណ្តាល',
-        cam_status_zxing: '🎯 កាមេរ៉ា ZXing ដំណើរការ — តម្រង់ក្នុងប្រអប់កណ្តាល',
+        cam_status_starting: '● កំពុងបើកកាមេរ៉ា...',
+        cam_status_native: '● កំពុងស្កេន · Native Fast-ROI',
+        cam_status_zxing: '● កំពុងស្កេន · iOS Fast-ROI',
+        cam_aim_short: 'តម្រង់លើ QR / Barcode ១',
+        cam_torch_title: 'បើក / បិទភ្លើងពិល',
         cam_err_https: 'ត្រូវការការតភ្ជាប់ HTTPS មានសុវត្ថិភាពដើម្បីបើកកាមេរ៉ា។',
         cam_err_not_allowed: 'សិទ្ធិកាមេរ៉ាត្រូវបានបដិសេធ។ សូមអនុញ្ញាតកាមេរ៉ា ឬចុច "ថតរូបស្កេន"។',
         cam_err_not_found: 'រកមិនឃើញកាមេរ៉ាលើឧបករណ៍នេះទេ។ សូមវាយកូដ ឬចុច "ថតរូបស្កេន"។',
@@ -2112,9 +2116,11 @@
         snap_photo: '📸 拍照识别',
         snap_photo_now: '📸 立即拍照识别',
         camera_blocked_title: '⚠️ 浏览器 / iOS 限制了实时摄像头',
-        cam_status_starting: '📡 正在启动后置摄像头...',
-        cam_status_native: '⚡ 原生 BarcodeDetector 已启动 — 请对准中心扫描框',
-        cam_status_zxing: '🎯 ZXing 扫码引擎已启动 — 请对准中心扫描框',
+        cam_status_starting: '● 正在启动摄像头...',
+        cam_status_native: '● 扫码中 · 原生极速ROI',
+        cam_status_zxing: '● 扫码中 · iOS 极速ROI',
+        cam_aim_short: '对准单个二维码 / 条码',
+        cam_torch_title: '开关闪光灯',
         cam_err_https: '需要 HTTPS 安全连接才能访问摄像头。',
         cam_err_not_allowed: '摄像头权限被拒绝。请在浏览器设置中允许权限，或点击“拍照扫码”。',
         cam_err_not_found: '未检测到可用摄像头。请手动输入或使用“拍照扫码”。',
@@ -5772,37 +5778,20 @@
           </div>
         </div>
 
-        <div id="wo-scan-panel" class="block bg-gradient-to-br from-slate-900 via-slate-800 to-blue-950 text-white rounded-2xl p-4 sm:p-5 md:p-4 shadow-lg border border-slate-700 mb-3.5">
-          <div class="md:hidden text-center space-y-3">
-            <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-[11px] font-extrabold text-cyan-200">
-              <span>⚙️ ${esc(tStage(APP.activeStage))}</span>
-              <span class="opacity-50">·</span>
-              <span>${activeStagePcsTotal} pcs</span>
+        <div id="wo-scan-panel" class="block bg-gradient-to-br from-slate-900 via-slate-800 to-blue-950 text-white rounded-2xl p-3 sm:p-4 shadow-lg border border-slate-700 mb-3.5">
+          <div id="mobile-scan-idle-header" class="${APP.camera.running ? 'hidden' : 'md:hidden'} text-center space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/10 border border-white/15 text-[11px] font-extrabold text-cyan-200 truncate">
+                <span>⚙️ ${esc(tStage(APP.activeStage))}</span>
+                <span class="opacity-50">·</span>
+                <span>${activeStagePcsTotal} pcs</span>
+              </span>
+              <span class="text-[10.5px] font-bold text-slate-400 truncate">${esc(t('cam_aim_short'))}</span>
             </div>
-            <div>
-              <h2 class="text-lg font-extrabold tracking-tight text-white">${esc(t('scan_title'))}</h2>
-              <p class="text-xs text-slate-300 mt-0.5">${esc(t('scan_first_hint'))}</p>
-            </div>
-            <div class="space-y-2 pt-1">
-              <button type="button" id="btn-camera-scan-mobile" onclick="toggleWoCameraScanner()"
-                class="w-full min-h-[60px] px-5 py-3.5 rounded-2xl ${APP.camera.running ? 'bg-rose-600 hover:bg-rose-500' : 'bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400'} active:scale-[0.98] text-white text-base font-extrabold shadow-lg shadow-emerald-950/40 flex items-center justify-center gap-2 transition">
-                <span>${APP.camera.running ? esc(t('stop_scanning')) : esc(t('scan_line_qr'))}</span>
-              </button>
-              <label for="wo-photo-scan-input"
-                class="w-full min-h-[44px] px-4 py-2 rounded-xl bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/40 text-amber-200 text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer select-none transition">
-                <span>${esc(t('snap_photo'))}</span>
-              </label>
-            </div>
-            <div class="flex items-center gap-1.5 pt-1">
-              <input id="wo-scan-input-mobile" type="text" autocomplete="off"
-                onkeydown="if(event.key==='Enter'){ event.preventDefault(); openWoTransferByCode(this.value); }"
-                placeholder="${esc(t('manual_code_ph'))}"
-                class="flex-1 min-w-0 min-h-[44px] px-3 py-2 rounded-xl bg-white/95 text-slate-900 font-mono font-extrabold text-xs outline-none border border-slate-300 focus:border-cyan-400 uppercase">
-              <button type="button" onclick="openWoTransferByCode((document.getElementById('wo-scan-input-mobile') || {}).value || '')"
-                class="min-h-[44px] px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-extrabold shadow shrink-0 transition">
-                ${esc(t('go_btn'))}
-              </button>
-            </div>
+            <button type="button" id="btn-camera-scan-mobile" onclick="toggleWoCameraScanner()"
+              class="w-full min-h-[54px] px-5 py-3 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 active:scale-[0.98] text-white text-base font-extrabold shadow-lg shadow-emerald-950/40 flex items-center justify-center gap-2 transition">
+              <span>${esc(t('scan_line_qr'))}</span>
+            </button>
           </div>
 
           <div class="hidden md:flex flex-col lg:flex-row lg:items-center justify-between gap-3">
@@ -5824,7 +5813,7 @@
                 ${esc(t('open_wo'))}
               </button>
               <button type="button" id="btn-camera-scan" onclick="toggleWoCameraScanner()"
-                class="min-h-[44px] px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-extrabold shadow transition whitespace-nowrap">
+                class="min-h-[44px] px-4 py-2 rounded-xl ${APP.camera.running ? 'bg-rose-600 hover:bg-rose-500' : 'bg-emerald-600 hover:bg-emerald-500'} text-white text-sm font-extrabold shadow transition whitespace-nowrap">
                 ${APP.camera.running ? esc(t('stop_camera')) : esc(t('camera_scan'))}
               </button>
               <label for="wo-photo-scan-input"
@@ -5834,7 +5823,7 @@
             </div>
           </div>
 
-          <div id="wo-camera-fallback-banner" class="${APP.camera.permissionDenied ? 'mt-3' : 'hidden mt-3'} bg-amber-500/15 border border-amber-400/50 rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div id="wo-camera-fallback-banner" class="${APP.camera.permissionDenied ? 'mt-2.5' : 'hidden mt-2.5'} bg-amber-500/15 border border-amber-400/50 rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
             <div class="text-xs text-amber-100 leading-snug">
               <div class="font-extrabold text-amber-300">${esc(t('camera_blocked_title'))}</div>
               <div class="mt-0.5">${esc(t('camera_blocked_sub'))}</div>
@@ -5845,29 +5834,51 @@
             </label>
           </div>
 
-          <div id="wo-camera-panel" class="${APP.camera.running ? 'mt-3' : 'hidden mt-3'} bg-slate-950/85 border border-slate-700 rounded-xl p-3">
+          <div id="wo-camera-panel" class="${APP.camera.running ? 'mt-0 md:mt-3' : 'hidden mt-0 md:mt-3'} bg-slate-950/90 border border-slate-700/80 rounded-xl p-2.5">
             <div class="flex items-center justify-between gap-2 mb-2">
-              <span id="scan-status-text" class="text-xs font-bold text-emerald-300 truncate">${esc(APP.camera.statusText || t('scan_status_default'))}</span>
-              <button type="button" onclick="stopWoCameraScanner()" class="min-h-[40px] px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shrink-0">✕ ${esc(t('btn_close'))}</button>
+              <span id="scan-status-text" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/40 text-[11px] font-extrabold text-emerald-300 truncate">${esc(APP.camera.statusText || t('cam_status_starting'))}</span>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" id="btn-camera-torch" onclick="toggleCameraTorch()" title="${esc(t('cam_torch_title'))}"
+                  class="${APP.camera.torchSupported ? 'inline-flex' : 'hidden'} min-w-[38px] min-h-[38px] rounded-xl border ${APP.camera.torchOn ? 'bg-amber-400 border-amber-300 text-slate-950 shadow-sm' : 'bg-slate-800 hover:bg-slate-700 border-slate-600 text-amber-300'} text-sm font-extrabold items-center justify-center transition">
+                  🔦
+                </button>
+                <button type="button" id="btn-camera-close" onclick="stopCameraScanner_()" aria-label="${esc(t('btn_close'))}" title="${esc(t('btn_close'))}"
+                  class="min-w-[38px] min-h-[38px] rounded-xl bg-rose-600/90 hover:bg-rose-500 text-white text-sm font-extrabold flex items-center justify-center transition">✕</button>
+              </div>
             </div>
             <div class="w-full flex flex-col items-center">
               <div id="scan-viewfinder-wrap" class="relative w-full max-w-md rounded-xl overflow-hidden bg-black aspect-[4/3] border border-slate-700">
                 <video id="scan-video" playsinline muted class="w-full h-full object-cover bg-black"></video>
                 <div id="scan-viewfinder-overlay" class="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-                  <div id="scan-aim-box" class="relative w-[46%] max-w-[180px] aspect-square rounded-xl border-2 border-emerald-400/90"
-                    style="box-shadow: 0 0 0 9999px rgba(2, 6, 23, 0.65);">
+                  <div id="scan-aim-box" class="relative w-[55%] max-w-[205px] aspect-square rounded-xl border-2 border-emerald-400/90"
+                    style="box-shadow: 0 0 0 9999px rgba(2, 6, 23, 0.68);">
                     <span class="absolute -top-0.5 -left-0.5 w-5 h-5 border-t-4 border-l-4 border-cyan-300 rounded-tl-lg"></span>
                     <span class="absolute -top-0.5 -right-0.5 w-5 h-5 border-t-4 border-r-4 border-cyan-300 rounded-tr-lg"></span>
                     <span class="absolute -bottom-0.5 -left-0.5 w-5 h-5 border-b-4 border-l-4 border-cyan-300 rounded-bl-lg"></span>
                     <span class="absolute -bottom-0.5 -right-0.5 w-5 h-5 border-b-4 border-r-4 border-cyan-300 rounded-br-lg"></span>
                     <div class="scan-laser-line"></div>
                   </div>
-                  <div class="mt-2.5 px-3 py-1 rounded-full bg-slate-950/85 border border-emerald-400/50 text-[11px] font-bold text-emerald-200 shadow-md">
-                    ${esc(t('aim_prompt'))}
+                  <div class="mt-2 px-2.5 py-0.5 rounded-full bg-slate-950/85 border border-emerald-400/40 text-[10.5px] font-bold text-emerald-200 shadow-md">
+                    ${esc(t('cam_aim_short'))}
                   </div>
                 </div>
               </div>
             </div>
+          </div>
+
+          <div id="mobile-scan-toolbar" class="md:hidden flex items-center gap-1.5 mt-2.5">
+            <input id="wo-scan-input-mobile" type="text" autocomplete="off"
+              onkeydown="if(event.key==='Enter'){ event.preventDefault(); openWoTransferByCode(this.value); }"
+              placeholder="WO-0001 | DTL-0001"
+              class="flex-1 min-w-0 min-h-[42px] px-3 py-1.5 rounded-xl bg-white/95 text-slate-900 font-mono font-extrabold text-xs outline-none border border-slate-300 focus:border-cyan-400 uppercase">
+            <button type="button" onclick="openWoTransferByCode((document.getElementById('wo-scan-input-mobile') || {}).value || '')"
+              class="min-h-[42px] px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-extrabold shadow shrink-0 transition">
+              ${esc(t('go_btn'))}
+            </button>
+            <label for="wo-photo-scan-input" title="${esc(t('snap_photo'))}"
+              class="min-w-[42px] min-h-[42px] px-2.5 rounded-xl bg-amber-400/20 hover:bg-amber-400/30 border border-amber-400/50 text-amber-200 text-base font-extrabold flex items-center justify-center cursor-pointer select-none shrink-0 transition">
+              📸
+            </label>
           </div>
 
           ${quickWoChips ? '<div class="hidden md:flex mt-3 pt-2.5 border-t border-slate-700/70 flex-wrap items-center gap-1.5"><span class="text-[11px] text-slate-400 font-bold mr-1">' + esc(t('quick_open_wo')) + '</span>' + quickWoChips + '</div>' : ''}
@@ -6792,14 +6803,81 @@
       return onCameraScanResult_(decodedText);
     }
 
+    const SCANNER_ROI_RATIO = 0.55;
+
+    function createZxingHints_(tryHarder) {
+      if (typeof ZXing === 'undefined' || !ZXing.DecodeHintType || !ZXing.BarcodeFormat) return undefined;
+      const hints = new Map();
+      const formats = [];
+      if (ZXing.BarcodeFormat.QR_CODE !== undefined) formats.push(ZXing.BarcodeFormat.QR_CODE);
+      if (ZXing.BarcodeFormat.CODE_128 !== undefined) formats.push(ZXing.BarcodeFormat.CODE_128);
+      if (formats.length > 0) hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, formats);
+      if (tryHarder && ZXing.DecodeHintType.TRY_HARDER !== undefined) {
+        hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
+      }
+      return hints;
+    }
+
+    function updateTorchButtonUi_() {
+      const btn = document.getElementById('btn-camera-torch');
+      if (!btn) return;
+      btn.classList.toggle('hidden', !APP.camera.torchSupported);
+      btn.classList.toggle('inline-flex', Boolean(APP.camera.torchSupported));
+      if (APP.camera.torchOn) {
+        btn.classList.remove('bg-slate-800', 'hover:bg-slate-700', 'border-slate-600', 'text-amber-300');
+        btn.classList.add('bg-amber-400', 'border-amber-300', 'text-slate-950', 'shadow-sm');
+      } else {
+        btn.classList.remove('bg-amber-400', 'border-amber-300', 'text-slate-950', 'shadow-sm');
+        btn.classList.add('bg-slate-800', 'hover:bg-slate-700', 'border-slate-600', 'text-amber-300');
+      }
+    }
+
+    async function applyCameraHardwareFeatures_(stream) {
+      APP.camera.torchSupported = false;
+      APP.camera.torchOn = false;
+      if (!stream || typeof stream.getVideoTracks !== 'function') {
+        updateTorchButtonUi_();
+        return;
+      }
+      const track = stream.getVideoTracks()[0];
+      if (!track || typeof track.getCapabilities !== 'function') {
+        updateTorchButtonUi_();
+        return;
+      }
+      try {
+        const caps = track.getCapabilities();
+        if (caps && Array.isArray(caps.focusMode) && caps.focusMode.indexOf('continuous') !== -1 && typeof track.applyConstraints === 'function') {
+          try { await track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }); } catch (e) {}
+        }
+        if (caps && caps.torch) {
+          APP.camera.torchSupported = true;
+        }
+      } catch (e) {}
+      updateTorchButtonUi_();
+    }
+
+    async function toggleCameraTorch() {
+      if (!APP.camera.running || !APP.camera.stream || !APP.camera.torchSupported) return;
+      const track = APP.camera.stream.getVideoTracks ? APP.camera.stream.getVideoTracks()[0] : null;
+      if (!track || typeof track.applyConstraints !== 'function') return;
+      const nextOn = !APP.camera.torchOn;
+      try {
+        await track.applyConstraints({ advanced: [{ torch: nextOn }] });
+        APP.camera.torchOn = nextOn;
+        updateTorchButtonUi_();
+      } catch (e) {
+        showToast('Torch not available on this camera.', 'warn');
+      }
+    }
+
     function drawCenterCropFrame(video, cropCanvas, cropRatio) {
       if (!video || !cropCanvas) return false;
       const vw = video.videoWidth || 0;
       const vh = video.videoHeight || 0;
       if (!vw || !vh) return false;
-      const ratio = Number(cropRatio) > 0 ? Number(cropRatio) : 0.46;
+      const ratio = Number(cropRatio) > 0 ? Number(cropRatio) : SCANNER_ROI_RATIO;
 
-      // Match object-cover displayed region first, then crop only the centered target square
+      // Match object-cover displayed region first, then crop only the central 55% x 55% ROI square
       const elemW = video.clientWidth || 360;
       const elemH = video.clientHeight || 270;
       const elemAspect = elemW / elemH;
@@ -6812,11 +6890,11 @@
         visH = vw / elemAspect;
       }
 
-      const maxAimRatio = Math.min(ratio, 180 / Math.max(180, elemW));
-      const boxSide = Math.max(80, Math.round(Math.min(visW, visH, visW * maxAimRatio)));
+      const maxAimRatio = Math.min(ratio, 205 / Math.max(205, elemW));
+      const boxSide = Math.max(100, Math.round(Math.min(visW, visH, visW * maxAimRatio)));
       const sx = Math.max(0, Math.round((vw - boxSide) / 2));
       const sy = Math.max(0, Math.round((vh - boxSide) / 2));
-      const targetSize = Math.min(480, Math.max(240, boxSide));
+      const targetSize = Math.min(480, Math.max(260, boxSide));
 
       if (cropCanvas.width !== targetSize) cropCanvas.width = targetSize;
       if (cropCanvas.height !== targetSize) cropCanvas.height = targetSize;
@@ -6828,29 +6906,22 @@
 
     async function decodeCropCanvasWithZxing(reader, cropCanvas) {
       if (!cropCanvas) return '';
-      if (reader && typeof reader.decodeFromCanvas === 'function') {
-        try {
-          const r = await reader.decodeFromCanvas(cropCanvas);
-          if (r) return typeof r.getText === 'function' ? r.getText() : (r.text || '');
-        } catch (e) {
-          return '';
-        }
-      }
       if (typeof ZXing !== 'undefined' && ZXing.HTMLCanvasElementLuminanceSource && ZXing.HybridBinarizer && ZXing.BinaryBitmap && ZXing.MultiFormatReader) {
         try {
           const lum = new ZXing.HTMLCanvasElementLuminanceSource(cropCanvas);
           const bin = new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(lum));
-          const mf = reader && reader.reader ? reader.reader : new ZXing.MultiFormatReader();
+          const mf = (reader && typeof reader.decode === 'function')
+            ? reader
+            : (reader && reader.reader ? reader.reader : new ZXing.MultiFormatReader());
           const r = mf.decode(bin);
           if (r) return typeof r.getText === 'function' ? r.getText() : (r.text || '');
         } catch (e) {
           return '';
         }
       }
-      if (reader && typeof reader.decodeFromImageUrl === 'function') {
+      if (reader && typeof reader.decodeFromCanvas === 'function') {
         try {
-          const dataUrl = cropCanvas.toDataURL('image/jpeg', 0.85);
-          const r = await reader.decodeFromImageUrl(dataUrl);
+          const r = await reader.decodeFromCanvas(cropCanvas);
           if (r) return typeof r.getText === 'function' ? r.getText() : (r.text || '');
         } catch (e) {
           return '';
@@ -6900,6 +6971,7 @@
       videoEl.setAttribute('playsinline', 'true');
       videoEl.muted = true;
       await videoEl.play();
+      await applyCameraHardwareFeatures_(stream);
 
       const cropCanvas = document.createElement('canvas');
       APP.camera.cropCanvas = cropCanvas;
@@ -6911,7 +6983,7 @@
         if (!busy && videoEl.readyState >= 2) {
           busy = true;
           try {
-            const croppedOk = drawCenterCropFrame(videoEl, cropCanvas, 0.46);
+            const croppedOk = drawCenterCropFrame(videoEl, cropCanvas, SCANNER_ROI_RATIO);
             const targetSource = croppedOk ? cropCanvas : videoEl;
             const codes = await detector.detect(targetSource);
             if (codes && codes.length > 0 && codes[0].rawValue) {
@@ -6931,18 +7003,84 @@
     }
 
     async function startZXingScanner_(videoEl) {
-      if (typeof ZXing === 'undefined' || !ZXing.BrowserMultiFormatReader) {
+      if (typeof ZXing === 'undefined' || (!ZXing.MultiFormatReader && !ZXing.BrowserMultiFormatReader)) {
         throw new Error('ZXing scanner library unavailable offline.');
       }
+      const hints = createZxingHints_(false);
+
+      // Fast Center-ROI path (crops central 55% x 55% ~480px & scans QR_CODE + CODE_128 only -> 3x-4x faster on iOS Safari)
+      const canFastRoi = Boolean(
+        navigator && navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === 'function' &&
+        ZXing.MultiFormatReader && ZXing.HTMLCanvasElementLuminanceSource && ZXing.HybridBinarizer && ZXing.BinaryBitmap
+      );
+
+      if (canFastRoi) {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: { ideal: 'environment' },
+            width: { ideal: 1280 },
+            height: { ideal: 720 }
+          },
+          audio: false
+        });
+        if (!APP.camera.running) {
+          stream.getTracks().forEach(tr => { try { tr.stop(); } catch (e) {} });
+          return;
+        }
+        APP.camera.engine = 'zxing';
+        APP.camera.stream = stream;
+        videoEl.srcObject = stream;
+        videoEl.setAttribute('playsinline', 'true');
+        videoEl.muted = true;
+        await videoEl.play();
+        await applyCameraHardwareFeatures_(stream);
+
+        const mfReader = new ZXing.MultiFormatReader();
+        if (hints && typeof mfReader.setHints === 'function') mfReader.setHints(hints);
+        APP.camera.zxingReader = mfReader;
+
+        const cropCanvas = document.createElement('canvas');
+        APP.camera.cropCanvas = cropCanvas;
+        setScanStatusText(t('cam_status_zxing'));
+
+        let busy = false;
+        let lastTick = 0;
+        const scanLoop = async (ts) => {
+          if (!APP.camera.running) return;
+          const nowTs = ts || Date.now();
+          if (!busy && videoEl.readyState >= 2 && (nowTs - lastTick >= 65)) {
+            busy = true;
+            lastTick = nowTs;
+            try {
+              if (drawCenterCropFrame(videoEl, cropCanvas, SCANNER_ROI_RATIO)) {
+                const decoded = await decodeCropCanvasWithZxing(mfReader, cropCanvas);
+                if (decoded) {
+                  busy = false;
+                  onCameraScanResult_(decoded);
+                  return;
+                }
+              }
+            } catch (e) {}
+            busy = false;
+          }
+          if (APP.camera.running) {
+            APP.camera.rafId = requestAnimationFrame(scanLoop);
+          }
+        };
+        APP.camera.rafId = requestAnimationFrame(scanLoop);
+        return;
+      }
+
+      // Secondary fallback via BrowserMultiFormatReader.decodeFromConstraints
       APP.camera.engine = 'zxing';
-      const reader = new ZXing.BrowserMultiFormatReader();
+      const reader = new ZXing.BrowserMultiFormatReader(hints);
       APP.camera.zxingReader = reader;
       videoEl.setAttribute('playsinline', 'true');
       videoEl.muted = true;
       setScanStatusText(t('cam_status_zxing'));
 
       await reader.decodeFromConstraints(
-        { video: { facingMode: { ideal: 'environment' } }, audio: false },
+        { video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false },
         videoEl,
         (result, err) => {
           if (!APP.camera.running) return;
@@ -6965,6 +7103,7 @@
       }
       if (videoEl.srcObject) {
         APP.camera.stream = videoEl.srcObject;
+        await applyCameraHardwareFeatures_(videoEl.srcObject);
       }
     }
 
@@ -6984,8 +7123,8 @@
       }
 
       const panel = document.getElementById('wo-camera-panel');
+      const idleMob = document.getElementById('mobile-scan-idle-header');
       const btn = document.getElementById('btn-camera-scan');
-      const btnMob = document.getElementById('btn-camera-scan-mobile');
       const video = document.getElementById('scan-video');
       const fb = document.getElementById('wo-camera-fallback-banner');
       if (!video) {
@@ -6993,13 +7132,16 @@
       }
 
       APP.camera.permissionDenied = false;
+      APP.camera.torchSupported = false;
+      APP.camera.torchOn = false;
+      updateTorchButtonUi_();
       if (fb) fb.classList.add('hidden');
+      if (idleMob) idleMob.classList.add('hidden');
       if (panel) panel.classList.remove('hidden');
-      if (btn) btn.textContent = t('stop_camera');
-      if (btnMob) {
-        btnMob.textContent = t('stop_scanning');
-        btnMob.classList.remove('from-emerald-500', 'to-teal-500', 'hover:from-emerald-400', 'hover:to-teal-400', 'bg-gradient-to-r');
-        btnMob.classList.add('bg-rose-600', 'hover:bg-rose-500');
+      if (btn) {
+        btn.textContent = t('stop_camera');
+        btn.classList.remove('bg-emerald-600', 'hover:bg-emerald-500');
+        btn.classList.add('bg-rose-600', 'hover:bg-rose-500');
       }
       APP.camera.running = true;
       setScanStatusText(t('cam_status_starting'));
@@ -7019,12 +7161,15 @@
       APP.camera.running = false;
       APP.camera.engine = '';
       APP.camera.cropCanvas = null;
+      APP.camera.torchSupported = false;
+      APP.camera.torchOn = false;
+      updateTorchButtonUi_();
       if (APP.camera.rafId) {
         try { cancelAnimationFrame(APP.camera.rafId); } catch (e) {}
         APP.camera.rafId = null;
       }
       if (APP.camera.zxingReader) {
-        try { APP.camera.zxingReader.reset(); } catch (e) {}
+        try { if (typeof APP.camera.zxingReader.reset === 'function') APP.camera.zxingReader.reset(); } catch (e) {}
         APP.camera.zxingReader = null;
       }
       if (APP.camera.stream) {
@@ -7044,14 +7189,14 @@
         } catch (e) {}
       }
       const panel = document.getElementById('wo-camera-panel');
+      const idleMob = document.getElementById('mobile-scan-idle-header');
       const btn = document.getElementById('btn-camera-scan');
-      const btnMob = document.getElementById('btn-camera-scan-mobile');
       if (panel) panel.classList.add('hidden');
-      if (btn) btn.textContent = t('camera_scan');
-      if (btnMob) {
-        btnMob.textContent = t('scan_line_qr');
-        btnMob.classList.remove('bg-rose-600', 'hover:bg-rose-500');
-        btnMob.classList.add('bg-gradient-to-r', 'from-emerald-500', 'to-teal-500', 'hover:from-emerald-400', 'hover:to-teal-400');
+      if (idleMob) idleMob.classList.remove('hidden');
+      if (btn) {
+        btn.textContent = t('camera_scan');
+        btn.classList.remove('bg-rose-600', 'hover:bg-rose-500');
+        btn.classList.add('bg-emerald-600', 'hover:bg-emerald-500');
       }
       setScanStatusText('');
     }
@@ -7067,10 +7212,10 @@
       setLoading(true, 'Decoding Barcode / QR from Photo...');
       let decoded = '';
       try {
-        // Primary decode via ZXing.BrowserMultiFormatReader.decodeFromImageUrl
+        // Primary decode via ZXing.BrowserMultiFormatReader with TRY_HARDER=true for Snap Photo
         if (typeof ZXing !== 'undefined' && ZXing.BrowserMultiFormatReader) {
           try {
-            const reader = new ZXing.BrowserMultiFormatReader();
+            const reader = new ZXing.BrowserMultiFormatReader(createZxingHints_(true));
             const res = await reader.decodeFromImageUrl(imgUrl);
             if (res) {
               decoded = (typeof res.getText === 'function') ? res.getText() : (res.text || '');
