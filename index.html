@@ -301,6 +301,14 @@
   <!-- Toast Container -->
   <div id="toast-container" class="fixed top-3 left-3 right-3 sm:left-auto sm:top-16 sm:right-4 z-[95] flex flex-col gap-2 sm:max-w-md pointer-events-none"></div>
 
+  <!-- High-Visibility Center Action Feedback Banner -->
+  <div id="action-feedback-overlay" onclick="hideActionFeedback()"
+    class="fixed inset-0 z-[98] hidden items-center justify-center bg-slate-950/35 backdrop-blur-[1px] p-4 pointer-events-auto">
+    <div id="action-feedback-card"
+      class="confirm-modal-card w-full max-w-sm rounded-2xl border-2 px-5 py-4 shadow-2xl text-white text-center space-y-1.5">
+    </div>
+  </div>
+
   <!-- Interactive Screen Shell (Premium Collapsible Left Sidebar + Slim Top Bar + Mobile Responsive Nav) -->
   <div id="screen-shell" class="app-shell flex-1 flex min-h-screen w-full max-w-full overflow-x-clip bg-slate-100">
 
@@ -1155,6 +1163,7 @@
         all_done_handover_note: '✓ All done — ready to handover',
         err_qty_min: 'Enter quantity at least 1.',
         err_qty_max: 'Max available at {stage} is {max} pcs.',
+        err_qty_exceed_max: 'Quantity ({val}) exceeds remaining {stage} balance. Max allowed: {max} pcs.',
         err_invalid_qty: '⚠️ Invalid Quantity',
         err_only_todo_left: 'Only {todo} To-Do pcs remaining (tap To-Do or use Handover Next).',
         err_choose_to_stage: 'Select a different To Stage for Handover.',
@@ -1684,6 +1693,7 @@
         all_done_handover_note: '✓ ធ្វើរួចគ្រប់ចំនួនហើយ — សូមចុចបញ្ជូនបន្ត',
         err_qty_min: 'សូមបញ្ចូលចំនួនយ៉ាងតិច 1។',
         err_qty_max: 'ចំនួនអតិបរមានៅ {stage} គឺ {max}។',
+        err_qty_exceed_max: 'ចំនួន ({val}) លើសពីសមតុល្យនៅសល់នៅ {stage}។ អតិបរមាដែលអនុញ្ញាត៖ {max} សន្លឹក។',
         err_invalid_qty: '⚠️ ចំនួនមិនត្រឹមត្រូវ',
         err_only_todo_left: 'នៅសល់មិនទាន់ធ្វើតែ {todo} ប៉ុណ្ណោះ (សូមចុច បញ្ជូនបន្ត សម្រាប់ចំនួនដែលធ្វើរួច)។',
         err_choose_to_stage: 'សូមជ្រើសរើសដំណាក់កាលបន្ទាប់ផ្សេងគ្នា។',
@@ -2213,6 +2223,7 @@
         all_done_handover_note: '✓ 本工序已全部完工 — 请点击移交下一工序',
         err_qty_min: '请输入至少 1 的数量。',
         err_qty_max: '{stage} 最大可用数量为 {max} 件。',
+        err_qty_exceed_max: '输入数量 ({val}) 超出 {stage} 剩余结存。最大允许数量：{max} 件。',
         err_invalid_qty: '⚠️ 数量无效',
         err_only_todo_left: '仅剩 {todo} 件待生产（已完工部分请点击“移交下一工序”）。',
         err_choose_to_stage: '请选择不同的目标工序进行移交。',
@@ -3023,6 +3034,8 @@
     });
 
     const SESSION_STORAGE_KEY = 'wo_mes_session';
+    const MIN_SESSION_TTL_MS = 8 * 60 * 60 * 1000; // Minimum 8-hour session lifetime
+    const DEFAULT_SESSION_TTL_MS = 24 * 60 * 60 * 1000;
     const OFFLINE_SYNC_QUEUE_KEY = 'dg_offline_sync_queue';
     const OFFLINE_FAILED_QUEUE_KEY = 'dg_offline_failed_queue';
     const OFFLINE_DATA_CACHE_KEY = 'dg_offline_data_cache_v1';
@@ -3060,7 +3073,8 @@
 
     function saveAuthSession(token, user, expiresAt) {
       const cleanTok = String(token || '').trim();
-      const expMs = Number(expiresAt) || (Date.now() + 24 * 60 * 60 * 1000);
+      const minExpMs = Date.now() + MIN_SESSION_TTL_MS;
+      const expMs = Math.max(Number(expiresAt) || (Date.now() + DEFAULT_SESSION_TTL_MS), minExpMs);
       try {
         if (cleanTok && user) {
           localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ token: cleanTok, user: user, expiresAt: expMs }));
@@ -3858,6 +3872,42 @@
       }, ttl);
     }
 
+    let actionFeedbackTimer = null;
+
+    function hideActionFeedback() {
+      const ov = document.getElementById('action-feedback-overlay');
+      if (ov) {
+        ov.classList.add('hidden');
+        ov.classList.remove('flex');
+      }
+      if (actionFeedbackTimer) {
+        clearTimeout(actionFeedbackTimer);
+        actionFeedbackTimer = null;
+      }
+    }
+
+    function showActionFeedback(title, detail, tone) {
+      const ov = document.getElementById('action-feedback-overlay');
+      const card = document.getElementById('action-feedback-card');
+      if (!ov || !card) {
+        showToast(title + (detail ? ' — ' + detail : ''), tone === 'error' ? 'error' : (tone === 'amber' ? 'warn' : 'success'));
+        return;
+      }
+      const palette = tone === 'error'
+        ? 'bg-rose-600 border-rose-300'
+        : (tone === 'amber' ? 'bg-amber-600 border-amber-300' : 'bg-emerald-600 border-emerald-300');
+      const icon = tone === 'error' ? '❌' : (tone === 'amber' ? '⏳' : '✅');
+      card.className = 'confirm-modal-card w-full max-w-sm rounded-2xl border-2 px-5 py-4 shadow-2xl text-white text-center space-y-1.5 ' + palette;
+      card.innerHTML =
+        '<div class="text-2xl leading-none">' + icon + '</div>' +
+        '<div class="text-base font-extrabold leading-snug">' + esc(title) + '</div>' +
+        (detail ? '<div class="text-xs font-semibold text-white/95 leading-snug">' + esc(detail) + '</div>' : '');
+      ov.classList.remove('hidden');
+      ov.classList.add('flex');
+      if (actionFeedbackTimer) clearTimeout(actionFeedbackTimer);
+      actionFeedbackTimer = setTimeout(hideActionFeedback, tone === 'error' ? 3200 : 2200);
+    }
+
     function esc(v) {
       return String(v == null ? '' : v)
         .replace(/&/g, '&amp;')
@@ -3913,12 +3963,13 @@
         }
         google.script.run
           .withSuccessHandler(res => {
-            // Only clear session on explicit server AUTH_EXPIRED / authRequired when online (never on transient errors)
+            // Never log out during Log Done / Handover Next / background sync actions
+            const NON_LOGOUT_RPCS = new Set(['loginUser', 'submitStageAction', 'submitStageTransfer', 'transitionDetailStages']);
             const isExplicitAuthExpired = Boolean(
               res &&
               res.authRequired === true &&
               !res.transient &&
-              fnName !== 'loginUser' &&
+              !NON_LOGOUT_RPCS.has(fnName) &&
               isDeviceOnline()
             );
             if (isExplicitAuthExpired) {
@@ -6519,17 +6570,17 @@
 
       return `
         <div id="mobile-stage-bar" class="md:hidden sticky top-0 z-30 bg-slate-100/95 backdrop-blur-xs -mx-3 px-3 py-2 border-b border-slate-200 mb-3 shadow-xs">
-          <div class="flex items-center gap-1.5">
+          <div class="flex items-stretch gap-1.5">
             <button type="button" onclick="stepActiveStage(-1)" ${hasPrev ? '' : 'disabled'}
-              class="min-h-[44px] px-2.5 rounded-xl border border-slate-300 bg-white active:bg-slate-100 text-slate-800 text-xs font-extrabold whitespace-nowrap disabled:opacity-40 shrink-0">
+              class="h-12 px-3 rounded-xl border border-slate-300 bg-white active:bg-slate-100 text-slate-800 text-xs font-extrabold whitespace-nowrap disabled:opacity-40 shrink-0 flex items-center justify-center">
               ${esc(t('prev'))}
             </button>
             <select id="mobile-stage-select" aria-label="Select Shop-Floor Stage" onchange="selectActiveStage(this.value)"
-              class="flex-1 min-w-0 min-h-[44px] px-2.5 rounded-xl border-2 border-slate-900 bg-white text-slate-900 text-xs font-extrabold outline-none focus:border-blue-600">
+              class="flex-1 min-w-0 h-12 px-3 py-2 rounded-xl border-2 border-slate-900 bg-white text-slate-900 text-sm font-extrabold leading-tight outline-none focus:border-blue-600 box-border">
               ${mobileStageOptions}
             </select>
             <button type="button" onclick="stepActiveStage(1)" ${hasNext ? '' : 'disabled'}
-              class="min-h-[44px] px-2.5 rounded-xl border border-slate-300 bg-white active:bg-slate-100 text-slate-800 text-xs font-extrabold whitespace-nowrap disabled:opacity-40 shrink-0">
+              class="h-12 px-3 rounded-xl border border-slate-300 bg-white active:bg-slate-100 text-slate-800 text-xs font-extrabold whitespace-nowrap disabled:opacity-40 shrink-0 flex items-center justify-center">
               ${esc(t('next'))}
             </button>
           </div>
@@ -7098,9 +7149,16 @@
       if (inp) {
         const maxVal = Number(inp.dataset && inp.dataset.max ? inp.dataset.max : inp.max) || 0;
         const val = Math.round(Number(inp.value) || 0);
+        const isInvalid = val < 0 || val > maxVal;
+        if (inp.classList) {
+          inp.classList.toggle('border-rose-600', isInvalid);
+          inp.classList.toggle('ring-2', isInvalid);
+          inp.classList.toggle('ring-rose-500', isInvalid);
+          inp.classList.toggle('bg-rose-50', isInvalid);
+        }
         if (errEl) {
           if (val < 0) errEl.textContent = 'Min 0';
-          else if (val > maxVal) errEl.textContent = 'Max ' + maxVal + '!';
+          else if (val > maxVal) errEl.textContent = t('max_label') + ': ' + maxVal;
           else errEl.textContent = '';
         }
       }
@@ -7271,13 +7329,17 @@
         const todoVal = Number(inp.dataset && inp.dataset.todo !== undefined ? inp.dataset.todo : maxVal) || 0;
         const val = Math.round(Number(inp.value) || 0);
         if (val < 0 || val > maxVal) {
+          const errMsg = t('err_qty_exceed_max', { val: val, stage: tStage(fromStage), max: maxVal });
           playScanBeep(false);
-          showBatchValidationBanner(scopeKey, 'Invalid qty for ' + did + ': max available is ' + maxVal + ' pcs.', inp);
+          showBatchValidationBanner(scopeKey, errMsg, inp);
+          showActionFeedback(t('err_invalid_qty'), errMsg, 'error');
           return;
         }
         if (act === 'OUTPUT_DONE' && val > todoVal) {
+          const errMsg = t('err_only_todo_left', { todo: todoVal });
           playScanBeep(false);
-          showBatchValidationBanner(scopeKey, did + ': ' + t('err_only_todo_left', { todo: todoVal }), inp);
+          showBatchValidationBanner(scopeKey, errMsg, inp);
+          showActionFeedback(t('err_invalid_qty'), errMsg, 'error');
           return;
         }
         if (val > 0 && did) {
@@ -7332,6 +7394,13 @@
       if (APP.woModal.open && APP.woModal.woId === woId) {
         closeBatchModal();
       }
+      const onlineNow = isDeviceOnline();
+      const fbTitle = act === 'OUTPUT_DONE'
+        ? ('✅ Log Done: +' + totalPcs + ' pcs')
+        : ('🚚 Handover Next: ' + totalPcs + ' pcs → ' + targetLbl);
+      const fbDetail = woId + ' (' + batchItems.length + ' item' + (batchItems.length > 1 ? 's' : '') + ') · ' +
+        (onlineNow ? t('sync_saved_local') : 'Queued offline for sync') + autoDoneSuffix;
+      showActionFeedback(fbTitle, fbDetail, onlineNow ? 'green' : 'amber');
       const msg = act === 'OUTPUT_DONE'
         ? ('✅ +' + totalPcs + ' pcs (' + tStage(fromStage) + ') · ' + t('sync_saved_local') + autoDoneSuffix)
         : ('✅ Handover ' + totalPcs + ' pcs → ' + targetLbl + ' · ' + t('sync_saved_local') + autoDoneSuffix);
@@ -8549,7 +8618,7 @@
       const val = rawStr === '' ? 0 : Math.round(Number(rawStr));
       let err = '';
       if (!Number.isFinite(val) || val <= 0) err = t('err_qty_zero_banner');
-      else if (val > maxAvail) err = t('err_qty_max', { stage: tStage(fromStage), max: maxAvail });
+      else if (val > maxAvail) err = t('err_qty_exceed_max', { val: val, stage: tStage(fromStage), max: maxAvail });
       showQuickPopupErrorBanner(err, Boolean(focusOnError));
       if (doneBtnEl) {
         // Keep Log Done clickable when todoAvail > 0 so tapping on qty=0 actively focuses input & shows the red banner
@@ -8575,6 +8644,9 @@
       if (isStageActionSubmitting) return;
       if (!validateQuickPopupQty(true)) {
         playScanBeep(false);
+        const qkErrEl = document.getElementById('qk-err');
+        const qkErrTxt = qkErrEl ? String(qkErrEl.textContent || '').replace(/^⚠️\s*/, '') : t('err_invalid_qty');
+        showActionFeedback(t('err_invalid_qty'), qkErrTxt, 'error');
         return;
       }
       const act = String(actionType || 'HANDOVER').trim().toUpperCase() === 'OUTPUT_DONE' ? 'OUTPUT_DONE' : 'HANDOVER';
@@ -8594,8 +8666,10 @@
           return;
         }
         if (movedQty > todoAvail) {
+          const errMsg = t('err_only_todo_left', { todo: todoAvail });
           playScanBeep(false);
-          showQuickPopupErrorBanner(t('err_only_todo_left', { todo: todoAvail }), true);
+          showQuickPopupErrorBanner(errMsg, true);
+          showActionFeedback(t('err_invalid_qty'), errMsg, 'error');
           return;
         }
       } else if (!toStage || fromStage === toStage) {
@@ -8631,6 +8705,13 @@
       playScanBeep(true);
       const autoDoneSuffix = (enq.autoCompletedWos && enq.autoCompletedWos.length > 0) ? (' 🏆 ' + enq.autoCompletedWos.join(', ')) : '';
       closeQuickSheet();
+      const onlineNow = isDeviceOnline();
+      const fbTitle = act === 'OUTPUT_DONE'
+        ? ('✅ Log Done: +' + movedQty + ' pcs (' + d.ItemCode + ')')
+        : ('🚚 Handover Next: ' + movedQty + ' pcs → ' + targetLbl);
+      const fbDetail = d.WO_ID + ' · ' + d.ItemCode + ' · ' +
+        (onlineNow ? t('sync_saved_local') : 'Queued offline for sync') + autoDoneSuffix;
+      showActionFeedback(fbTitle, fbDetail, onlineNow ? 'green' : 'amber');
       const msg = act === 'OUTPUT_DONE'
         ? ('✅ +' + movedQty + ' pcs ' + d.ItemCode + ' (' + tStage(fromStage) + ') · ' + t('sync_saved_local') + autoDoneSuffix)
         : ('✅ ' + movedQty + ' pcs ' + d.ItemCode + ' → ' + targetLbl + ' · ' + t('sync_saved_local') + autoDoneSuffix);
