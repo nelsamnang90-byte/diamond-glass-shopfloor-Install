@@ -299,7 +299,7 @@
   </div>
 
   <!-- Toast Container -->
-  <div id="toast-container" class="fixed top-3 left-3 right-3 sm:left-auto sm:top-16 sm:right-4 z-50 flex flex-col gap-2 sm:max-w-md pointer-events-none"></div>
+  <div id="toast-container" class="fixed top-3 left-3 right-3 sm:left-auto sm:top-16 sm:right-4 z-[95] flex flex-col gap-2 sm:max-w-md pointer-events-none"></div>
 
   <!-- Interactive Screen Shell (Premium Collapsible Left Sidebar + Slim Top Bar + Mobile Responsive Nav) -->
   <div id="screen-shell" class="app-shell flex-1 flex min-h-screen w-full max-w-full overflow-x-clip bg-slate-100">
@@ -543,14 +543,16 @@
               🔒
             </button>
 
-            <!-- Live Connection Status Indicator (Desktop) -->
-            <div id="topbar-conn-status" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200/90 text-emerald-700 text-[11px] font-extrabold">
-              <span id="topbar-conn-dot" class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-              <span id="topbar-conn-text" data-i18n="conn_live">Live Sync</span>
-            </div>
+            <!-- Compact Sync Status Indicator (Mobile & Desktop — tap to inspect queue / Sync Now) -->
+            <button type="button" id="topbar-conn-status" onclick="openSyncQueueDrawer()" title="Sync Queue & Status"
+              class="inline-flex items-center gap-1.5 min-h-[36px] px-2.5 py-1 rounded-full bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/90 text-emerald-700 text-[11px] font-extrabold transition cursor-pointer shrink-0">
+              <span id="topbar-conn-dot" class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0"></span>
+              <span id="topbar-conn-text" data-i18n="sync_synced" class="whitespace-nowrap">Synced</span>
+              <span id="topbar-failed-pill" class="hidden px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-extrabold leading-none">!</span>
+            </button>
 
             <!-- Sync Button -->
-            <button type="button" id="btn-topbar-sync" onclick="loadData(true)" data-i18n-title="sync_title" title="Sync with Google Sheets"
+            <button type="button" id="btn-topbar-sync" onclick="handleTopbarSyncClick()" data-i18n-title="sync_title" title="Sync with Google Sheets"
               class="min-w-[38px] min-h-[38px] sm:min-h-[36px] px-2.5 sm:px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold inline-flex items-center justify-center gap-1.5 shadow-2xs transition">
               <span>🔄</span>
               <span class="hidden sm:inline" data-i18n="btn_sync">Sync</span>
@@ -669,6 +671,13 @@
     <div id="quick-item-transfer-content" class="bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl w-full max-w-md max-h-[94vh] flex flex-col overflow-hidden border-t sm:border border-slate-300"></div>
   </div>
 
+  <!-- Offline Sync Queue & Failed Sync Drawer -->
+  <div id="modal-sync-queue" role="dialog" aria-modal="true" aria-labelledby="sync-drawer-title"
+    onclick="if(event.target===this) closeSyncQueueDrawer()"
+    class="fixed inset-0 z-[85] hidden items-end sm:items-center justify-center bg-slate-950/70 backdrop-blur-xs p-0 sm:p-4">
+    <div id="sync-queue-drawer-content" class="bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl w-full max-w-lg max-h-[88vh] flex flex-col overflow-hidden border-t sm:border border-slate-300"></div>
+  </div>
+
   <!-- Line-Item Shop-Floor Route Override Modal -->
   <div id="modal-line-route" onclick="if(event.target===this) closeLineRouteModal()" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/65 backdrop-blur-xs p-4">
     <div id="line-route-modal-content" class="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden border border-slate-200"></div>
@@ -699,18 +708,18 @@
           <button type="button" data-lang-btn="cn" onclick="setLang('cn')" class="px-2 py-1 rounded-md text-[11px] font-extrabold transition">中文</button>
         </div>
       </div>
-      <form id="login-form" onsubmit="handleLoginSubmit(event)" class="p-5 sm:p-6 space-y-4">
-        <div id="login-error" class="hidden rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs font-bold text-rose-700"></div>
+      <form id="login-form" method="post" action="javascript:void(0)" autocomplete="on" onsubmit="handleLoginSubmit(event)" class="p-5 sm:p-6 space-y-4">
+        <div id="login-error" role="alert" class="hidden rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs font-bold text-rose-700"></div>
         <div>
           <label for="login-username" class="erp-label" data-i18n="login_user_lbl">Username or Id Care *</label>
-          <input id="login-username" type="text" required autocomplete="username" data-i18n-placeholder="login_user_ph"
+          <input id="login-username" name="username" type="text" required autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" data-i18n-placeholder="login_user_ph"
             placeholder="e.g. Sothea, Admin, or 123"
             class="erp-input min-h-[44px] text-sm font-bold">
         </div>
         <div>
           <label for="login-password" class="erp-label" data-i18n="login_pass_lbl">Password *</label>
           <div class="relative flex items-center">
-            <input id="login-password" type="password" required autocomplete="current-password" data-i18n-placeholder="login_pass_ph"
+            <input id="login-password" name="password" type="password" required autocomplete="current-password" data-i18n-placeholder="login_pass_ph"
               placeholder="Enter your password"
               class="erp-input min-h-[44px] text-sm font-bold pr-11">
             <button type="button" id="btn-toggle-login-pass" onclick="toggleLoginPasswordVisibility()" tabindex="-1"
@@ -941,6 +950,15 @@
         conn_live: 'Live Sync',
         conn_syncing: 'Syncing...',
         conn_offline: 'Offline',
+        sync_synced: 'Synced',
+        sync_syncing: 'Syncing...',
+        sync_pending: 'Pending ({n})',
+        sync_offline_n: 'Offline ({n})',
+        sync_now_btn: 'Sync Now',
+        sync_queue_title: 'Local Sync Queue',
+        sync_queue_empty: 'All shop-floor actions are synced with Google Sheets.',
+        sync_saved_local: 'Saved locally — syncing in background',
+        err_qty_zero_banner: 'Quantity cannot be 0. Please enter a quantity greater than 0 before submitting.',
         page_title_create_wo: 'Create Work Order',
         page_title_shopfloor: 'Shop-Floor Production & QR Scan',
         page_title_dashboard: 'Executive MES Dashboard',
@@ -1461,6 +1479,15 @@
         conn_live: 'ភ្ជាប់ផ្ទាល់',
         conn_syncing: 'កំពុងធ្វើសមកាលកម្ម...',
         conn_offline: 'គ្មានអ៊ីនធឺណិត',
+        sync_synced: 'បានធ្វើសមកាលកម្ម',
+        sync_syncing: 'កំពុងផ្ញើ...',
+        sync_pending: 'រង់ចាំ ({n})',
+        sync_offline_n: 'អហ្វឡាញ ({n})',
+        sync_now_btn: 'ផ្ញើឥឡូវ',
+        sync_queue_title: 'ជួររង់ចាំធ្វើសមកាលកម្ម',
+        sync_queue_empty: 'ទិន្នន័យទាំងអស់ត្រូវបានផ្ញើទៅ Google Sheets រួចរាល់។',
+        sync_saved_local: 'បានរក្សាទុកក្នុងម៉ាស៊ីន — កំពុងផ្ញើស្វ័យប្រវត្តិ',
+        err_qty_zero_banner: 'ចំនួនមិនអាចស្មើ 0 ទេ! សូមបញ្ចូលចំនួនធំជាង 0 មុននឹងបញ្ជូន។',
         page_title_create_wo: 'បង្កើតប័ណ្ណផលិតកម្ម (WO)',
         page_title_shopfloor: 'ប្រតិបត្តិការរោងចក្រ និងស្កេន QR',
         page_title_dashboard: 'ផ្ទាំងគ្រប់គ្រងផលិតកម្ម MES',
@@ -1981,6 +2008,15 @@
         conn_live: '已实时连接',
         conn_syncing: '正在同步...',
         conn_offline: '已离线',
+        sync_synced: '已同步',
+        sync_syncing: '同步中...',
+        sync_pending: '待同步 ({n})',
+        sync_offline_n: '离线 ({n})',
+        sync_now_btn: '立即同步',
+        sync_queue_title: '本地同步队列',
+        sync_queue_empty: '所有车间记录已同步至 Google Sheets。',
+        sync_saved_local: '已本地保存 — 正在后台自动同步',
+        err_qty_zero_banner: '数量不能为 0！提交前请输入大于 0 的数量。',
         page_title_create_wo: '新建生产工单 (WO)',
         page_title_shopfloor: '车间生产报工与扫码',
         page_title_dashboard: 'MES 生产执行总览',
@@ -2987,7 +3023,17 @@
     });
 
     const SESSION_STORAGE_KEY = 'wo_mes_session';
+    const OFFLINE_SYNC_QUEUE_KEY = 'dg_offline_sync_queue';
+    const OFFLINE_FAILED_QUEUE_KEY = 'dg_offline_failed_queue';
+    const OFFLINE_DATA_CACHE_KEY = 'dg_offline_data_cache_v1';
     let isLoggingIn = false;
+    let offlineSyncInFlight = false;
+    let offlineSyncRetryTimer = null;
+    let offlineSyncIntervalId = null;
+
+    function isDeviceOnline() {
+      return (typeof navigator === 'undefined') ? true : (navigator.onLine !== false);
+    }
 
     function getSavedSession() {
       try {
@@ -2996,11 +3042,12 @@
           const parsed = JSON.parse(raw);
           const tok = String((parsed && parsed.token) || '').trim();
           const usr = parsed && parsed.user && typeof parsed.user === 'object' ? parsed.user : null;
-          const exp = Number(parsed && parsed.expiresAt) || 0;
-          if (tok && usr && exp > Date.now()) {
+          const exp = Number(parsed && parsed.expiresAt) || (Date.now() + 24 * 60 * 60 * 1000);
+          // Never auto-wipe session in localStorage on local expiry/offline/app-switch;
+          // only explicit Logout or online server AUTH_EXPIRED may clear the session.
+          if (tok && usr) {
             return { token: tok, user: usr, expiresAt: exp };
           }
-          localStorage.removeItem(SESSION_STORAGE_KEY);
         }
         // Seamless cleanup/migration of legacy token-only key
         const legacyTok = String(localStorage.getItem('wo_mes_token') || '').trim();
@@ -3229,23 +3276,46 @@
     }
 
     function setConnectionStatus(state) {
-      APP.connState = state || 'live';
+      if (state) APP.connState = state;
       const wrap = document.getElementById('topbar-conn-status');
       const dot = document.getElementById('topbar-conn-dot');
       const txt = document.getElementById('topbar-conn-text');
+      const failPill = document.getElementById('topbar-failed-pill');
       if (!wrap || !dot || !txt) return;
-      if (APP.connState === 'syncing') {
-        wrap.className = 'hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-50 border border-blue-200/90 text-blue-700 text-[11px] font-extrabold';
-        dot.className = 'w-2 h-2 rounded-full bg-blue-500 animate-ping';
-        txt.textContent = t('conn_syncing');
-      } else if (APP.connState === 'offline') {
-        wrap.className = 'hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-rose-50 border border-rose-200/90 text-rose-700 text-[11px] font-extrabold';
-        dot.className = 'w-2 h-2 rounded-full bg-rose-500';
-        txt.textContent = t('conn_offline');
+
+      const pendingCount = getOfflineSyncQueue().length;
+      const failedCount = getOfflineFailedQueue().length;
+      const online = isDeviceOnline();
+
+      if (failPill) {
+        if (failedCount > 0) {
+          failPill.textContent = String(failedCount);
+          failPill.classList.remove('hidden');
+        } else {
+          failPill.classList.add('hidden');
+        }
+      }
+
+      if (!online || APP.connState === 'offline') {
+        wrap.className = 'inline-flex items-center gap-1.5 min-h-[36px] px-2.5 py-1 rounded-full bg-rose-50 hover:bg-rose-100 border border-rose-300 text-rose-700 text-[11px] font-extrabold transition cursor-pointer shrink-0';
+        dot.className = 'w-2 h-2 rounded-full bg-rose-500 shrink-0';
+        txt.textContent = pendingCount > 0 ? t('sync_offline_n', { n: pendingCount }) : t('conn_offline');
+      } else if (offlineSyncInFlight || APP.connState === 'syncing') {
+        wrap.className = 'inline-flex items-center gap-1.5 min-h-[36px] px-2.5 py-1 rounded-full bg-blue-50 hover:bg-blue-100 border border-blue-200/90 text-blue-700 text-[11px] font-extrabold transition cursor-pointer shrink-0';
+        dot.className = 'w-2 h-2 rounded-full bg-blue-500 animate-ping shrink-0';
+        txt.textContent = pendingCount > 0 ? (t('sync_syncing') + ' (' + pendingCount + ')') : t('sync_syncing');
+      } else if (pendingCount > 0) {
+        wrap.className = 'inline-flex items-center gap-1.5 min-h-[36px] px-2.5 py-1 rounded-full bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-800 text-[11px] font-extrabold transition cursor-pointer shrink-0';
+        dot.className = 'w-2 h-2 rounded-full bg-amber-500 animate-pulse shrink-0';
+        txt.textContent = t('sync_pending', { n: pendingCount });
+      } else if (failedCount > 0) {
+        wrap.className = 'inline-flex items-center gap-1.5 min-h-[36px] px-2.5 py-1 rounded-full bg-rose-50 hover:bg-rose-100 border border-rose-300 text-rose-700 text-[11px] font-extrabold transition cursor-pointer shrink-0';
+        dot.className = 'w-2 h-2 rounded-full bg-rose-500 shrink-0';
+        txt.textContent = 'Failed (' + failedCount + ')';
       } else {
-        wrap.className = 'hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200/90 text-emerald-700 text-[11px] font-extrabold';
-        dot.className = 'w-2 h-2 rounded-full bg-emerald-500 animate-pulse';
-        txt.textContent = t('conn_live');
+        wrap.className = 'inline-flex items-center gap-1.5 min-h-[36px] px-2.5 py-1 rounded-full bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/90 text-emerald-700 text-[11px] font-extrabold transition cursor-pointer shrink-0';
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0';
+        txt.textContent = t('sync_synced');
       }
     }
 
@@ -3436,9 +3506,10 @@
       }
       updateHeaderUserBadge();
       applyStaticI18n();
+      // Do NOT wipe autofilled username/password values; only focus username if empty
       const uEl = document.getElementById('login-username');
-      if (uEl && typeof uEl.focus === 'function') {
-        setTimeout(() => { try { uEl.focus(); } catch (e) {} }, 60);
+      if (uEl && !uEl.value && typeof uEl.focus === 'function') {
+        setTimeout(() => { try { if (!uEl.value) uEl.focus(); } catch (e) {} }, 60);
       }
     }
 
@@ -3510,7 +3581,8 @@
         const expMs = Number(res.expiresAt) || (Date.now() + 24 * 60 * 60 * 1000);
         APP.auth = { token: res.token, user: res.user, expiresAt: expMs };
         saveAuthSession(res.token, res.user, expMs);
-        if (pEl) pEl.value = '';
+        // Delay clearing password slightly so iOS Safari / Android Chrome Password Manager captures credentials cleanly
+        if (pEl) setTimeout(() => { try { pEl.value = ''; } catch (err) {} }, 350);
         if (res.user && res.user.uiLang) {
           setLang(res.user.uiLang, true, true);
         }
@@ -3519,6 +3591,10 @@
         updateHeaderUserBadge();
         renderApp();
         showToast(t('login_welcome', { name: res.user.fullName || res.user.username, role: res.user.role }), 'success');
+        setConnectionStatus(isDeviceOnline() ? 'live' : 'offline');
+        if (getOfflineSyncQueue().length > 0) {
+          scheduleOfflineSync(200);
+        }
         await loadData(false);
       } catch (err) {
         if (errBox) {
@@ -3633,12 +3709,34 @@
       try { APP.sidebarCollapsed = localStorage.getItem('wo_mes_sidebar_collapsed') === '1'; } catch (e) {}
       applyStaticI18n();
       applySidebarCollapseDom();
-      window.addEventListener('online', () => setConnectionStatus('live'));
+      window.addEventListener('online', () => {
+        setConnectionStatus('live');
+        if (isUserLoggedIn() && getOfflineSyncQueue().length > 0) {
+          flushOfflineSyncQueue(true);
+        }
+      });
       window.addEventListener('offline', () => setConnectionStatus('offline'));
+      // Keep session alive across incoming phone calls, screen locks, and app/tab switches
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') {
+          setConnectionStatus(isDeviceOnline() ? 'live' : 'offline');
+          if (isUserLoggedIn() && isDeviceOnline() && getOfflineSyncQueue().length > 0) {
+            flushOfflineSyncQueue(false);
+          }
+        }
+      });
+      window.addEventListener('pageshow', () => {
+        setConnectionStatus(isDeviceOnline() ? 'live' : 'offline');
+        if (isUserLoggedIn() && isDeviceOnline() && getOfflineSyncQueue().length > 0) {
+          flushOfflineSyncQueue(false);
+        }
+      });
+      startOfflineSyncPeriodicLoop();
+
       APP.form = createBlankForm();
       const saved = getSavedSession();
-      if (saved && saved.token && saved.user && Date.now() < saved.expiresAt) {
-        // Instant zero-lag UI render from cached session while validating & syncing in background
+      if (saved && saved.token && saved.user) {
+        // Instant zero-lag UI render from cached session + cached data while syncing in background
         APP.auth = { token: saved.token, user: saved.user, expiresAt: saved.expiresAt };
         if (saved.user.uiLang && !localStorage.getItem('wo_mes_lang')) {
           setLang(saved.user.uiLang, true, true);
@@ -3646,9 +3744,18 @@
         APP.tab = getDefaultTabForUser(saved.user);
         hideLoginScreen();
         updateHeaderUserBadge();
+        hydrateFromOfflineDataCache();
+        reapplyPendingQueueOptimistically();
         renderApp();
-        verifySessionInBackground(saved.token);
-        loadData(false, null, true);
+        setConnectionStatus(isDeviceOnline() ? 'live' : 'offline');
+        if (isDeviceOnline()) {
+          verifySessionInBackground(saved.token);
+          if (getOfflineSyncQueue().length > 0) {
+            flushOfflineSyncQueue(false);
+          } else {
+            loadData(false, null, true);
+          }
+        }
       } else if (saved && saved.token) {
         APP.auth = { token: saved.token, user: null, expiresAt: 0 };
         loadData(false);
@@ -3806,7 +3913,15 @@
         }
         google.script.run
           .withSuccessHandler(res => {
-            if (res && res.authRequired && fnName !== 'loginUser') {
+            // Only clear session on explicit server AUTH_EXPIRED / authRequired when online (never on transient errors)
+            const isExplicitAuthExpired = Boolean(
+              res &&
+              res.authRequired === true &&
+              !res.transient &&
+              fnName !== 'loginUser' &&
+              isDeviceOnline()
+            );
+            if (isExplicitAuthExpired) {
               const politeMsg = (res.message && res.message.toLowerCase().indexOf('inactive') !== -1)
                 ? t('login_session_revoked')
                 : t('login_session_expired');
@@ -3926,6 +4041,10 @@
         APP.shopFloorLogs = Array.isArray(res.shopFloorLogs) ? res.shopFloorLogs : [];
         APP.selectedDetails.clear();
 
+        // Re-apply any unsynced local queue items on top of fresh server snapshot so optimistic UI never regresses
+        reapplyPendingQueueOptimistically();
+        saveOfflineDataCache();
+
         const visibleStages = getVisibleShopFloorStages();
         if (visibleStages.length > 0 && !visibleStages.some(s => s.Stage_Code === APP.activeStage)) {
           APP.activeStage = visibleStages[0].Stage_Code;
@@ -3973,14 +4092,20 @@
       } catch (err) {
         setConnectionStatus('offline');
         console.error(err);
-        showToast(err.message, 'error');
-        document.getElementById('app-root').innerHTML = `
-          <div class="bg-white rounded-2xl border border-rose-300 p-6 max-w-xl mx-auto shadow-sm">
-            <div class="text-rose-700 font-bold text-base mb-2">⚠️ Unable to Load ERP Data</div>
-            <div class="text-xs font-mono bg-rose-50 border border-rose-200 rounded-lg p-3 text-rose-900 mb-4">${esc(err.message)}</div>
-            <button type="button" onclick="loadData(false)" class="px-4 py-2 rounded-lg bg-blue-600 text-white text-sm font-semibold">🔄 Retry</button>
-          </div>
-        `;
+        const hasLoadedData = Array.isArray(APP.details) && (APP.details.length > 0 || (APP.workOrders && APP.workOrders.length > 0));
+        // Never wipe active shop-floor UI or force-logout on background sync / network blips
+        if (!silentBg && notify) {
+          showToast(err.message || 'Network unavailable — working offline.', 'warn');
+        }
+        if (!hasLoadedData && !silentBg) {
+          document.getElementById('app-root').innerHTML = `
+            <div class="bg-white rounded-2xl border border-rose-300 p-6 max-w-xl mx-auto shadow-sm">
+              <div class="text-rose-700 font-bold text-base mb-2">⚠️ Unable to Load ERP Data</div>
+              <div class="text-xs font-mono bg-rose-50 border border-rose-200 rounded-lg p-3 text-rose-900 mb-4">${esc(err.message)}</div>
+              <button type="button" onclick="loadData(false)" class="px-4 py-2 rounded-lg bg-blue-600 text-white text-sm font-semibold">🔄 Retry</button>
+            </div>
+          `;
+        }
       } finally {
         setLoading(false);
       }
@@ -4021,7 +4146,639 @@
 
     function createClientRequestId(prefix) {
       const p = String(prefix || 'req').replace(/[^a-z0-9]/gi, '').slice(0, 10) || 'req';
-      return p + '_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 10);
+      let rand = '';
+      try {
+        if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+          rand = crypto.randomUUID().replace(/-/g, '').slice(0, 12);
+        }
+      } catch (e) {}
+      if (!rand) rand = Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 6);
+      return p + '_' + Date.now().toString(36) + '_' + rand;
+    }
+
+    // =========================================================================
+    // OFFLINE-FIRST LOCAL SYNC QUEUE (localStorage) + OPTIMISTIC UI ENGINE
+    // =========================================================================
+
+    function getOfflineSyncQueue() {
+      try {
+        const raw = localStorage.getItem(OFFLINE_SYNC_QUEUE_KEY);
+        if (!raw) return [];
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function saveOfflineSyncQueue(queue) {
+      try {
+        const list = Array.isArray(queue) ? queue : [];
+        if (list.length === 0) {
+          localStorage.removeItem(OFFLINE_SYNC_QUEUE_KEY);
+        } else {
+          localStorage.setItem(OFFLINE_SYNC_QUEUE_KEY, JSON.stringify(list));
+        }
+      } catch (e) {}
+      setConnectionStatus();
+      if (isSyncQueueDrawerOpen()) renderSyncQueueDrawer();
+    }
+
+    function getOfflineFailedQueue() {
+      try {
+        const raw = localStorage.getItem(OFFLINE_FAILED_QUEUE_KEY);
+        if (!raw) return [];
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function saveOfflineFailedQueue(list) {
+      try {
+        const arr = Array.isArray(list) ? list : [];
+        if (arr.length === 0) {
+          localStorage.removeItem(OFFLINE_FAILED_QUEUE_KEY);
+        } else {
+          localStorage.setItem(OFFLINE_FAILED_QUEUE_KEY, JSON.stringify(arr.slice(-50)));
+        }
+      } catch (e) {}
+      setConnectionStatus();
+      if (isSyncQueueDrawerOpen()) renderSyncQueueDrawer();
+    }
+
+    function saveOfflineDataCache() {
+      try {
+        const snapshot = {
+          ts: Date.now(),
+          spreadsheetUrl: APP.spreadsheetUrl || '',
+          nextWoId: APP.nextWoId || 'WO-0001',
+          masterStages: APP.masterStages || [],
+          masterProductTypes: APP.masterProductTypes || [],
+          masterItems: APP.masterItems || [],
+          masterCustomers: APP.masterCustomers || [],
+          projects: APP.projects || [],
+          workOrders: APP.workOrders || [],
+          woItems: APP.woItems || [],
+          details: APP.details || [],
+          shopFloorLogs: (APP.shopFloorLogs || []).slice(0, 600)
+        };
+        localStorage.setItem(OFFLINE_DATA_CACHE_KEY, JSON.stringify(snapshot));
+      } catch (e) {}
+    }
+
+    function hydrateFromOfflineDataCache() {
+      try {
+        const raw = localStorage.getItem(OFFLINE_DATA_CACHE_KEY);
+        if (!raw) return false;
+        const snap = JSON.parse(raw);
+        if (!snap || typeof snap !== 'object') return false;
+        if (snap.spreadsheetUrl) APP.spreadsheetUrl = snap.spreadsheetUrl;
+        if (snap.nextWoId) APP.nextWoId = snap.nextWoId;
+        if (Array.isArray(snap.masterStages)) APP.masterStages = snap.masterStages;
+        if (Array.isArray(snap.masterProductTypes)) APP.masterProductTypes = snap.masterProductTypes;
+        if (Array.isArray(snap.masterItems)) APP.masterItems = snap.masterItems;
+        if (Array.isArray(snap.masterCustomers)) APP.masterCustomers = snap.masterCustomers;
+        if (Array.isArray(snap.projects)) APP.projects = snap.projects;
+        if (Array.isArray(snap.workOrders)) APP.workOrders = snap.workOrders;
+        if (Array.isArray(snap.woItems)) APP.woItems = snap.woItems;
+        if (Array.isArray(snap.details)) APP.details = snap.details;
+        if (Array.isArray(snap.shopFloorLogs)) APP.shopFloorLogs = snap.shopFloorLogs;
+        const visibleStages = getVisibleShopFloorStages();
+        if (visibleStages.length > 0 && !visibleStages.some(s => s.Stage_Code === APP.activeStage)) {
+          APP.activeStage = visibleStages[0].Stage_Code;
+        }
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function applyOptimisticStageItem(item, operatorName, txId, createdIso) {
+      if (!item || !item.Detail_ID) return null;
+      const d = (APP.details || []).find(x => String(x.Detail_ID) === String(item.Detail_ID));
+      if (!d) return null;
+
+      const act = String(item.Action_Type || 'HANDOVER').trim().toUpperCase() === 'OUTPUT_DONE' ? 'OUTPUT_DONE' : 'HANDOVER';
+      const fromStage = String(item.From_Stage || '').trim();
+      const toStage = act === 'OUTPUT_DONE' ? fromStage : String(item.To_Stage || '').trim();
+      const movedQty = Math.max(0, Math.round(Number(item.Moved_Qty) || 0));
+      const defectQty = Math.max(0, Math.round(Number(item.Defect_Rework_Qty) || 0));
+      if (!fromStage || movedQty <= 0) return null;
+
+      const bals = Object.assign({}, getDetailStageBalances(d));
+      const readyBals = Object.assign({}, (d.Stage_Ready_Balances && typeof d.Stage_Ready_Balances === 'object') ? d.Stage_Ready_Balances : {});
+      const todoBals = Object.assign({}, (d.Stage_Todo_Balances && typeof d.Stage_Todo_Balances === 'object') ? d.Stage_Todo_Balances : {});
+
+      const availFrom = Math.max(0, Math.round(Number(bals[fromStage]) || 0));
+      const readyFrom = getDetailReadyAtStage(d, fromStage);
+      const todoFrom = getDetailTodoAtStage(d, fromStage);
+
+      if (act === 'OUTPUT_DONE') {
+        const applied = Math.min(todoFrom, movedQty);
+        todoBals[fromStage] = Math.max(0, todoFrom - applied);
+        readyBals[fromStage] = Math.min(availFrom, readyFrom + applied);
+      } else {
+        if (!toStage || toStage === fromStage) return null;
+        const applied = Math.min(availFrom, movedQty);
+        const autoDone = !isCompletedStageCode(fromStage) ? Math.max(0, Math.min(todoFrom, applied - readyFrom)) : 0;
+        const remFrom = Math.max(0, availFrom - applied);
+        const newTodoFrom = Math.max(0, todoFrom - autoDone);
+        const newReadyFrom = Math.max(0, Math.min(remFrom, (readyFrom + autoDone) - applied));
+        bals[fromStage] = remFrom;
+        todoBals[fromStage] = Math.min(remFrom, newTodoFrom);
+        readyBals[fromStage] = Math.min(remFrom, newReadyFrom);
+        if (remFrom === 0) {
+          delete bals[fromStage];
+          delete todoBals[fromStage];
+          delete readyBals[fromStage];
+        }
+
+        const prevTo = Math.max(0, Math.round(Number(bals[toStage]) || 0));
+        bals[toStage] = prevTo + applied;
+        if (isCompletedStageCode(toStage)) {
+          readyBals[toStage] = Math.max(0, Math.round(Number(readyBals[toStage]) || 0)) + applied;
+          todoBals[toStage] = 0;
+        } else {
+          todoBals[toStage] = Math.max(0, Math.round(Number(todoBals[toStage]) || 0)) + applied;
+          readyBals[toStage] = Math.max(0, Math.round(Number(readyBals[toStage]) || 0));
+        }
+
+        // Update Current_Stage to earliest stage with remaining balance
+        const activeStages = getActiveStages();
+        const firstPending = activeStages.find(st => !isCompletedStageCode(st.Stage_Code) && (Number(bals[st.Stage_Code]) || 0) > 0);
+        if (firstPending) {
+          d.Current_Stage = firstPending.Stage_Code;
+        } else {
+          const anyStage = activeStages.find(st => (Number(bals[st.Stage_Code]) || 0) > 0);
+          d.Current_Stage = anyStage ? anyStage.Stage_Code : toStage;
+        }
+      }
+
+      d.Stage_Balances = bals;
+      d.Stage_Ready_Balances = readyBals;
+      d.Stage_Todo_Balances = todoBals;
+      let doneSum = 0;
+      Object.keys(bals).forEach(stCode => {
+        if (isCompletedStageCode(stCode)) doneSum += Math.max(0, Math.round(Number(bals[stCode]) || 0));
+      });
+      d.Completed_Qty = doneSum;
+      d.Last_Updated_By = operatorName || getWorkerName();
+      d.Last_Updated_At = createdIso || new Date().toISOString();
+
+      const logId = 'LOCAL-' + String(txId || '').slice(-10) + '-' + String(d.Detail_ID).slice(-4);
+      if (!Array.isArray(APP.shopFloorLogs)) APP.shopFloorLogs = [];
+      if (!APP.shopFloorLogs.some(l => l && l.Log_ID === logId)) {
+        APP.shopFloorLogs.unshift({
+          Log_ID: logId,
+          Timestamp: d.Last_Updated_At,
+          WO_ID: d.WO_ID,
+          Detail_ID: d.Detail_ID,
+          ItemCode: d.ItemCode,
+          Action_Type: act,
+          From_Stage: fromStage,
+          To_Stage: toStage,
+          Moved_Qty: movedQty,
+          Defect_Rework_Qty: defectQty,
+          Operator_Name: d.Last_Updated_By,
+          Remark: String(item.Remark || '').trim()
+        });
+      }
+      return d.WO_ID;
+    }
+
+    function applyOptimisticStageAction(rpcAction, payload, txId, createdIso) {
+      if (!payload || typeof payload !== 'object') return [];
+      const touchedWos = new Set();
+      const operatorName = String(payload.Operator_Name || payload.updatedBy || getWorkerName());
+
+      if (rpcAction === 'submitStageAction' || rpcAction === 'submitStageTransfer') {
+        const items = Array.isArray(payload.items) ? payload.items : [payload];
+        const defAct = String(payload.Action_Type || 'HANDOVER').trim().toUpperCase();
+        const defRemark = String(payload.Remark || '').trim();
+        items.forEach(it => {
+          const woId = applyOptimisticStageItem({
+            Detail_ID: it.Detail_ID,
+            Action_Type: it.Action_Type || defAct,
+            From_Stage: it.From_Stage || payload.From_Stage,
+            To_Stage: it.To_Stage || payload.To_Stage,
+            Moved_Qty: it.Moved_Qty,
+            Defect_Rework_Qty: it.Defect_Rework_Qty,
+            Remark: it.Remark !== undefined ? it.Remark : defRemark
+          }, operatorName, txId, createdIso);
+          if (woId) touchedWos.add(String(woId));
+        });
+      } else if (rpcAction === 'transitionDetailStages') {
+        const ids = Array.isArray(payload.detailIds)
+          ? payload.detailIds
+          : (payload.detailId ? [payload.detailId] : []);
+        const fromStage = String(payload.fromStage || '').trim();
+        const targetStage = String(payload.targetStage || '').trim();
+        const remarks = String(payload.remarks || '').trim();
+        ids.forEach(did => {
+          const d = (APP.details || []).find(x => String(x.Detail_ID) === String(did));
+          if (!d) return;
+          const src = fromStage || d.Current_Stage;
+          const avail = getDetailQtyAtStage(d, src);
+          const qty = payload.movedQty ? Math.min(avail, Math.round(Number(payload.movedQty))) : avail;
+          if (qty <= 0) return;
+          const woId = applyOptimisticStageItem({
+            Detail_ID: did,
+            Action_Type: 'HANDOVER',
+            From_Stage: src,
+            To_Stage: targetStage,
+            Moved_Qty: qty,
+            Defect_Rework_Qty: payload.isRework ? qty : 0,
+            Remark: remarks
+          }, operatorName, txId, createdIso);
+          if (woId) touchedWos.add(String(woId));
+        });
+      }
+
+      // Recompute Overall_Status on touched Work Orders
+      const autoCompletedWos = [];
+      touchedWos.forEach(woId => {
+        const wo = (APP.workOrders || []).find(w => String(w.WO_ID) === woId);
+        if (!wo) return;
+        const woDetails = (APP.details || []).filter(d => String(d.WO_ID) === woId);
+        const allDone = woDetails.length > 0 && woDetails.every(wd => getDetailCompletedQty(wd) >= Math.max(0, Math.round(Number(wd.Qty) || 0)));
+        const nextStatus = allDone ? 'Completed' : 'In Progress';
+        if (wo.Overall_Status !== nextStatus) {
+          wo.Overall_Status = nextStatus;
+          if (allDone) autoCompletedWos.push(woId);
+        }
+      });
+      return autoCompletedWos;
+    }
+
+    function reapplyPendingQueueOptimistically() {
+      const queue = getOfflineSyncQueue();
+      if (!queue.length) return;
+      queue.forEach(entry => {
+        applyOptimisticStageAction(entry.rpcAction, entry.payload, entry.clientTxId, entry.createdAt);
+      });
+    }
+
+    function enqueueOfflineStageAction(rpcAction, rawPayload, summary) {
+      const clientTxId = createClientRequestId('tx');
+      const createdAt = new Date().toISOString();
+      const cleanPayload = Object.assign({}, rawPayload, {
+        clientTxId: clientTxId,
+        requestId: clientTxId
+      });
+      delete cleanPayload._token; // Always inject freshest auth token at sync time
+
+      const queueItem = {
+        clientTxId: clientTxId,
+        createdAt: createdAt,
+        rpcAction: rpcAction,
+        payload: cleanPayload,
+        summary: summary || { label: rpcAction, totalQty: 0, itemCount: 1 },
+        attempts: 0,
+        nextRetryAt: 0,
+        lastError: ''
+      };
+
+      const queue = getOfflineSyncQueue();
+      queue.push(queueItem);
+      saveOfflineSyncQueue(queue);
+
+      // Optimistic UI update (<50ms) + cache snapshot for offline reload survival
+      const autoCompletedWos = applyOptimisticStageAction(rpcAction, cleanPayload, clientTxId, createdAt);
+      saveOfflineDataCache();
+      renderApp();
+      updateSidebarLiveBadges();
+      setConnectionStatus();
+
+      // Kick off sequential background sync asynchronously without blocking UI
+      scheduleOfflineSync(20);
+      return { clientTxId: clientTxId, autoCompletedWos: autoCompletedWos };
+    }
+
+    function isLikelyNetworkOrTransientError(errMsg) {
+      const s = String(errMsg || '').toLowerCase();
+      if (!s) return true;
+      return (
+        s.indexOf('failed to fetch') !== -1 ||
+        s.indexOf('network') !== -1 ||
+        s.indexOf('timeout') !== -1 ||
+        s.indexOf('timed out') !== -1 ||
+        s.indexOf('offline') !== -1 ||
+        s.indexOf('abort') !== -1 ||
+        s.indexOf('http 5') !== -1 ||
+        s.indexOf('http 429') !== -1 ||
+        s.indexOf('http 408') !== -1 ||
+        s.indexOf('lock') !== -1 ||
+        s.indexOf('temporarily') !== -1 ||
+        s.indexOf('service invoked too many times') !== -1 ||
+        s.indexOf('google.script.run') !== -1
+      );
+    }
+
+    function runServerWithTimeout(fnName, payloadArg, timeoutMs) {
+      const ms = Number(timeoutMs) || 28000;
+      return new Promise((resolve, reject) => {
+        let settled = false;
+        const timer = setTimeout(() => {
+          if (settled) return;
+          settled = true;
+          reject(new Error('Sync request timed out after ' + Math.round(ms / 1000) + 's'));
+        }, ms);
+        runServer(fnName, payloadArg)
+          .then(res => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            resolve(res);
+          })
+          .catch(err => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            reject(err);
+          });
+      });
+    }
+
+    function scheduleOfflineSync(delayMs) {
+      if (offlineSyncRetryTimer) {
+        clearTimeout(offlineSyncRetryTimer);
+        offlineSyncRetryTimer = null;
+      }
+      const wait = Math.max(0, Number(delayMs) || 0);
+      offlineSyncRetryTimer = setTimeout(() => {
+        offlineSyncRetryTimer = null;
+        flushOfflineSyncQueue(false);
+      }, wait);
+    }
+
+    function startOfflineSyncPeriodicLoop() {
+      if (offlineSyncIntervalId) return;
+      offlineSyncIntervalId = setInterval(() => {
+        const q = getOfflineSyncQueue();
+        if (q.length > 0 && isDeviceOnline() && isUserLoggedIn() && !offlineSyncInFlight) {
+          flushOfflineSyncQueue(false);
+        }
+      }, 15000);
+    }
+
+    async function flushOfflineSyncQueue(forceNow) {
+      if (offlineSyncInFlight) return;
+      const initialQueue = getOfflineSyncQueue();
+      if (initialQueue.length === 0) {
+        setConnectionStatus(isDeviceOnline() ? 'live' : 'offline');
+        return;
+      }
+      if (!isDeviceOnline()) {
+        setConnectionStatus('offline');
+        return;
+      }
+      if (!APP.auth || !APP.auth.token) {
+        setConnectionStatus('live');
+        return;
+      }
+
+      offlineSyncInFlight = true;
+      setConnectionStatus('syncing');
+      let syncedAny = false;
+      let nextDelayMs = 0;
+
+      try {
+        while (true) {
+          const queue = getOfflineSyncQueue();
+          if (queue.length === 0) break;
+          if (!isDeviceOnline() || !APP.auth || !APP.auth.token) break;
+
+          const head = queue[0];
+          const now = Date.now();
+          if (!forceNow && head.nextRetryAt && head.nextRetryAt > now) {
+            nextDelayMs = Math.max(1000, head.nextRetryAt - now);
+            break;
+          }
+
+          setConnectionStatus('syncing');
+          const rpcPayload = Object.assign({}, head.payload, {
+            _token: APP.auth.token,
+            clientTxId: head.clientTxId,
+            requestId: head.clientTxId
+          });
+
+          try {
+            const res = await runServerWithTimeout(head.rpcAction, rpcPayload, 28000);
+            if (res && res.ok) {
+              // Confirmed by backend — safe to remove from dg_offline_sync_queue
+              const latest = getOfflineSyncQueue().filter(x => x.clientTxId !== head.clientTxId);
+              saveOfflineSyncQueue(latest);
+              syncedAny = true;
+              continue;
+            }
+            if (res && res.authRequired && !res.transient) {
+              // Session expired while online; keep item safely in queue until user logs back in
+              break;
+            }
+            if (res && res.transient) {
+              throw new Error(res.message || 'Temporary backend error');
+            }
+
+            // Explicit permanent backend validation error -> move to Failed Sync drawer
+            const errMsg = (res && (res.message || res.error)) || 'Server validation rejected this action.';
+            const remaining = getOfflineSyncQueue().filter(x => x.clientTxId !== head.clientTxId);
+            saveOfflineSyncQueue(remaining);
+            const failed = getOfflineFailedQueue();
+            failed.push(Object.assign({}, head, {
+              lastError: errMsg,
+              failedAt: new Date().toISOString()
+            }));
+            saveOfflineFailedQueue(failed);
+            showToast('⚠️ Sync rejected (' + ((head.summary && head.summary.woId) || head.clientTxId) + '): ' + errMsg, 'error', {
+              label: 'Inspect',
+              onClick: () => openSyncQueueDrawer()
+            });
+            continue;
+          } catch (err) {
+            const errMsg = (err && err.message) ? err.message : String(err || 'Network error');
+            const latest = getOfflineSyncQueue();
+            const idx = latest.findIndex(x => x.clientTxId === head.clientTxId);
+            if (idx !== -1) {
+              const attempts = (Number(latest[idx].attempts) || 0) + 1;
+              const backoffMs = Math.min(60000, 2000 * Math.pow(2, Math.min(attempts - 1, 5)));
+              latest[idx].attempts = attempts;
+              latest[idx].lastError = errMsg;
+              latest[idx].nextRetryAt = Date.now() + backoffMs;
+              saveOfflineSyncQueue(latest);
+              nextDelayMs = backoffMs;
+            }
+            setConnectionStatus(isDeviceOnline() ? 'live' : 'offline');
+            break;
+          }
+        }
+      } finally {
+        offlineSyncInFlight = false;
+        setConnectionStatus(isDeviceOnline() ? 'live' : 'offline');
+      }
+
+      if (nextDelayMs > 0 && getOfflineSyncQueue().length > 0) {
+        scheduleOfflineSync(nextDelayMs);
+      }
+
+      // Silently reconcile with authoritative Google Sheets data once queue drains
+      if (syncedAny && getOfflineSyncQueue().length === 0 && isDeviceOnline() && isUserLoggedIn()) {
+        loadData(false, null, true);
+      }
+    }
+
+    async function handleTopbarSyncClick() {
+      if (getOfflineSyncQueue().length > 0) {
+        await flushOfflineSyncQueue(true);
+      }
+      if (isDeviceOnline()) {
+        await loadData(true);
+      } else {
+        showToast('Device is offline. Queued items will sync automatically when back online.', 'warn');
+        setConnectionStatus('offline');
+      }
+    }
+
+    function isSyncQueueDrawerOpen() {
+      const m = document.getElementById('modal-sync-queue');
+      return Boolean(m && !m.classList.contains('hidden'));
+    }
+
+    function openSyncQueueDrawer() {
+      renderSyncQueueDrawer();
+      const m = document.getElementById('modal-sync-queue');
+      if (m) {
+        m.classList.remove('hidden');
+        m.classList.add('flex');
+      }
+    }
+
+    function closeSyncQueueDrawer() {
+      const m = document.getElementById('modal-sync-queue');
+      if (m) {
+        m.classList.add('hidden');
+        m.classList.remove('flex');
+      }
+    }
+
+    function retryFailedSyncItem(clientTxId) {
+      const failed = getOfflineFailedQueue();
+      const item = failed.find(x => x.clientTxId === clientTxId);
+      if (!item) return;
+      saveOfflineFailedQueue(failed.filter(x => x.clientTxId !== clientTxId));
+      const queue = getOfflineSyncQueue();
+      queue.push(Object.assign({}, item, {
+        attempts: 0,
+        nextRetryAt: 0,
+        lastError: ''
+      }));
+      saveOfflineSyncQueue(queue);
+      flushOfflineSyncQueue(true);
+      renderSyncQueueDrawer();
+    }
+
+    function dismissFailedSyncItem(clientTxId) {
+      const failed = getOfflineFailedQueue().filter(x => x.clientTxId !== clientTxId);
+      saveOfflineFailedQueue(failed);
+      renderSyncQueueDrawer();
+      if (isDeviceOnline() && isUserLoggedIn()) {
+        loadData(false, null, true);
+      }
+    }
+
+    function retryAllFailedSyncItems() {
+      const failed = getOfflineFailedQueue();
+      if (!failed.length) return;
+      const queue = getOfflineSyncQueue();
+      failed.forEach(item => {
+        queue.push(Object.assign({}, item, { attempts: 0, nextRetryAt: 0, lastError: '' }));
+      });
+      saveOfflineFailedQueue([]);
+      saveOfflineSyncQueue(queue);
+      flushOfflineSyncQueue(true);
+      renderSyncQueueDrawer();
+    }
+
+    function renderSyncQueueDrawer() {
+      const box = document.getElementById('sync-queue-drawer-content');
+      if (!box) return;
+      const pending = getOfflineSyncQueue();
+      const failed = getOfflineFailedQueue();
+      const online = isDeviceOnline();
+
+      const statusBadge = !online
+        ? '<span class="px-2.5 py-1 rounded-full bg-rose-500/20 border border-rose-400/50 text-rose-200 text-xs font-extrabold">● Offline</span>'
+        : (offlineSyncInFlight
+          ? '<span class="px-2.5 py-1 rounded-full bg-blue-500/20 border border-blue-400/50 text-blue-200 text-xs font-extrabold">● Syncing...</span>'
+          : (pending.length > 0
+            ? '<span class="px-2.5 py-1 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-200 text-xs font-extrabold">● Pending (' + pending.length + ')</span>'
+            : '<span class="px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-200 text-xs font-extrabold">● Synced</span>'));
+
+      const pendingHtml = pending.length === 0
+        ? '<div class="rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-4 text-center text-xs font-bold text-emerald-800">✅ ' + esc(t('sync_queue_empty')) + '</div>'
+        : pending.map((it, idx) => `
+          <div class="rounded-xl bg-white border border-amber-200 p-3 shadow-2xs space-y-1">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-extrabold text-slate-900">${idx + 1}. ${esc((it.summary && it.summary.label) || it.rpcAction)}</span>
+              <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-extrabold">${offlineSyncInFlight && idx === 0 ? 'Syncing...' : 'Queued'}</span>
+            </div>
+            <div class="text-[11px] text-slate-500 flex flex-wrap gap-x-3 gap-y-0.5 font-mono">
+              <span>${esc(formatLogTime(it.createdAt))}</span>
+              <span>Tx: ${esc(String(it.clientTxId).slice(-10))}</span>
+              ${it.attempts > 0 ? '<span class="text-amber-700 font-bold">Retries: ' + it.attempts + '</span>' : ''}
+            </div>
+            ${it.lastError ? '<div class="text-[11px] font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-2 py-1 mt-1">' + esc(it.lastError) + '</div>' : ''}
+          </div>
+        `).join('');
+
+      const failedHtml = failed.length === 0 ? '' : `
+        <div class="space-y-2 pt-2 border-t border-slate-200">
+          <div class="flex items-center justify-between">
+            <div class="text-xs font-extrabold text-rose-700 uppercase">⚠️ Failed Sync (${failed.length})</div>
+            <button type="button" onclick="retryAllFailedSyncItems()" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-extrabold">Retry All</button>
+          </div>
+          ${failed.map(it => `
+            <div class="rounded-xl bg-rose-50 border border-rose-300 p-3 space-y-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-extrabold text-rose-950">${esc((it.summary && it.summary.label) || it.rpcAction)}</span>
+                <span class="text-[10px] font-mono text-rose-700">${esc(formatLogTime(it.failedAt || it.createdAt))}</span>
+              </div>
+              <div class="text-xs font-bold text-rose-800 bg-white/90 border border-rose-200 rounded-lg px-2.5 py-1.5">${esc(it.lastError || 'Validation error')}</div>
+              <div class="flex items-center justify-end gap-2 pt-0.5">
+                <button type="button" onclick="dismissFailedSyncItem('${esc(it.clientTxId)}')" class="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 text-[11px] font-extrabold">Dismiss</button>
+                <button type="button" onclick="retryFailedSyncItem('${esc(it.clientTxId)}')" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-extrabold">🔄 Retry</button>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+
+      box.innerHTML = `
+        <div class="bg-slate-900 text-white px-4 py-3.5 flex items-center justify-between gap-2 shrink-0">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="text-lg">📡</span>
+            <h3 id="sync-drawer-title" class="font-extrabold text-sm sm:text-base truncate">${esc(t('sync_queue_title'))}</h3>
+            ${statusBadge}
+          </div>
+          <button type="button" onclick="closeSyncQueueDrawer()" class="min-w-[40px] min-h-[40px] rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-2xl leading-none flex items-center justify-center shrink-0">×</button>
+        </div>
+        <div class="p-4 overflow-y-auto flex-1 space-y-3 bg-slate-50">
+          <div class="flex items-center justify-between gap-2">
+            <div class="text-xs font-extrabold text-slate-600 uppercase">Pending Queue (${pending.length})</div>
+            <button type="button" onclick="flushOfflineSyncQueue(true)" ${(!online || offlineSyncInFlight) ? 'disabled' : ''}
+              class="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-extrabold shadow-xs transition">
+              🔄 ${esc(t('sync_now_btn'))}
+            </button>
+          </div>
+          <div class="space-y-2">${pendingHtml}</div>
+          ${failedHtml}
+        </div>
+        <div class="px-4 py-3 bg-white border-t border-slate-200 flex items-center justify-between gap-2 shrink-0">
+          <span class="text-[11px] text-slate-500">Queue persists locally across reloads &amp; phone calls.</span>
+          <button type="button" onclick="closeSyncQueueDrawer()" class="min-h-[40px] px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold">${esc(t('btn_close'))}</button>
+        </div>
+      `;
     }
 
     function round4(val) {
@@ -6218,6 +6975,9 @@
                 ${esc(t('all_done_handover_note'))}
               </div>
             ` : ''}
+            <div id="bt-val-banner-${esc(scopeKey)}" role="alert"
+              class="hidden rounded-xl bg-rose-600 text-white border-2 border-rose-800 px-3.5 py-2.5 text-xs sm:text-sm font-extrabold shadow-md items-center gap-2">
+            </div>
             <div class="grid grid-cols-1 ${isDoneStage ? '' : 'sm:grid-cols-2'} gap-2">
               ${!isDoneStage ? `
                 <button type="button" id="bt-done-${esc(scopeKey)}" onclick="submitBatchAction('${esc(woId)}', '${esc(fromStage)}', '${esc(scopeKey)}', 'OUTPUT_DONE')"
@@ -6255,7 +7015,40 @@
       }
     }
 
+    function showBatchValidationBanner(scopeKey, msg, focusInput) {
+      const banner = document.getElementById('bt-val-banner-' + scopeKey);
+      if (banner) {
+        banner.innerHTML = '<span class="text-base leading-none shrink-0">⚠️</span><span>' + esc(msg) + '</span>';
+        banner.classList.remove('hidden');
+        banner.classList.add('flex');
+        try { banner.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) {}
+      }
+      const targetInp = focusInput || getScopeQtyInputs(scopeKey)[0];
+      if (targetInp) {
+        if (targetInp.classList) {
+          targetInp.classList.add('border-rose-600', 'ring-2', 'ring-rose-500', 'bg-rose-50');
+        }
+        try { targetInp.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {}
+        try { targetInp.focus(); if (typeof targetInp.select === 'function') targetInp.select(); } catch (e) {}
+      }
+    }
+
+    function clearBatchValidationBanner(scopeKey) {
+      const banner = document.getElementById('bt-val-banner-' + scopeKey);
+      if (banner) {
+        banner.textContent = '';
+        banner.classList.add('hidden');
+        banner.classList.remove('flex');
+      }
+      getScopeQtyInputs(scopeKey).forEach(inp => {
+        if (inp && inp.classList) {
+          inp.classList.remove('border-rose-600', 'ring-2', 'ring-rose-500', 'bg-rose-50');
+        }
+      });
+    }
+
     function fillTodoAllBatch(scopeKey) {
+      clearBatchValidationBanner(scopeKey);
       const inputs = getScopeQtyInputs(scopeKey);
       inputs.forEach(inp => {
         const todoVal = Number(inp.dataset && inp.dataset.todo !== undefined ? inp.dataset.todo : 0) || 0;
@@ -6270,6 +7063,7 @@
     }
 
     function fillMaxAllBatch(scopeKey) {
+      clearBatchValidationBanner(scopeKey);
       const inputs = getScopeQtyInputs(scopeKey);
       inputs.forEach(inp => {
         const maxVal = Number(inp.dataset && inp.dataset.max ? inp.dataset.max : inp.max) || 0;
@@ -6284,6 +7078,7 @@
     }
 
     function clearAllBatch(scopeKey) {
+      clearBatchValidationBanner(scopeKey);
       const inputs = getScopeQtyInputs(scopeKey);
       inputs.forEach(inp => {
         inp.value = '0';
@@ -6297,6 +7092,7 @@
     }
 
     function onBatchQtyInput(scopeKey, detailId) {
+      clearBatchValidationBanner(scopeKey);
       const inp = document.getElementById('bt-qty-' + scopeKey + '-' + detailId);
       const errEl = document.getElementById('bt-err-' + scopeKey + '-' + detailId);
       if (inp) {
@@ -6454,13 +7250,15 @@
 
     async function submitBatchAction(woId, fromStage, scopeKey, actionType) {
       if (isStageActionSubmitting) return;
+      clearBatchValidationBanner(scopeKey);
       const act = String(actionType || 'HANDOVER').trim().toUpperCase() === 'OUTPUT_DONE' ? 'OUTPUT_DONE' : 'HANDOVER';
       const toEl = document.getElementById('bt-to-' + scopeKey);
       const toStage = toEl ? toEl.value : '';
       const remark = String((document.getElementById('bt-remark-' + scopeKey) || {}).value || '').trim();
       if (act === 'HANDOVER' && (!toStage || toStage === fromStage)) {
         playScanBeep(false);
-        return showToast(t('err_choose_to_stage'), 'error');
+        showBatchValidationBanner(scopeKey, t('err_choose_to_stage'), toEl);
+        return;
       }
 
       const wo = getWo(woId);
@@ -6474,11 +7272,13 @@
         const val = Math.round(Number(inp.value) || 0);
         if (val < 0 || val > maxVal) {
           playScanBeep(false);
-          return showToast('Invalid qty for ' + did + ': max available is ' + maxVal + ' pcs.', 'error');
+          showBatchValidationBanner(scopeKey, 'Invalid qty for ' + did + ': max available is ' + maxVal + ' pcs.', inp);
+          return;
         }
         if (act === 'OUTPUT_DONE' && val > todoVal) {
           playScanBeep(false);
-          return showToast(did + ': ' + t('err_only_todo_left', { todo: todoVal }), 'warn');
+          showBatchValidationBanner(scopeKey, did + ': ' + t('err_only_todo_left', { todo: todoVal }), inp);
+          return;
         }
         if (val > 0 && did) {
           const dObj = APP.details.find(x => x.Detail_ID === did);
@@ -6500,57 +7300,43 @@
 
       if (batchItems.length === 0) {
         playScanBeep(false);
-        return showToast(t('err_enter_one_qty'), 'warn');
+        showBatchValidationBanner(scopeKey, t('err_qty_zero_banner'), inputs[0]);
+        return;
       }
 
-      isStageActionSubmitting = true;
-      setBatchButtonsBusy(scopeKey, true, act);
       const totalPcs = batchItems.reduce((s, it) => s + it.Moved_Qty, 0);
-      const busyText = act === 'OUTPUT_DONE'
-        ? ('Logging ' + totalPcs + ' pcs Done at ' + tStage(fromStage) + '...')
-        : ('Handing over ' + totalPcs + ' pcs (' + batchItems.length + ' items) → ' + (toStage === '__AUTO_NEXT__' ? 'Next Stage' : tStage(toStage)) + '...');
-      setLoading(true, busyText);
-      try {
-        const res = await runServer('submitStageAction', {
-          requestId: createClientRequestId('batch'),
-          Action_Type: act,
-          items: batchItems,
-          Operator_Name: getWorkerName(),
-          Remark: remark
-        });
-        if (!res || !res.ok) throw new Error((res && res.message) || 'Shop-floor action failed.');
-        playScanBeep(true);
-        await loadData(false);
+      const targetLbl = act === 'OUTPUT_DONE' ? tStage(fromStage) : (toStage === '__AUTO_NEXT__' ? 'Next Stage' : tStage(toStage));
+      const summary = {
+        label: woId + ' · ' + (act === 'OUTPUT_DONE' ? 'Log Done' : 'Handover') + ' +' + totalPcs + ' pcs (' + batchItems.length + ' items → ' + targetLbl + ')',
+        woId: woId,
+        actionType: act,
+        fromStage: fromStage,
+        toStage: targetLbl,
+        totalQty: totalPcs,
+        itemCount: batchItems.length
+      };
 
-        const remainingStageQty = getWoStageRemainingQty(woId, fromStage);
-        const autoDoneSuffix = (res.autoCompletedWos && res.autoCompletedWos.length > 0)
-          ? (' 🏆 ' + res.autoCompletedWos.join(', '))
-          : '';
+      // Instant local queue save + optimistic UI (<50ms) — never blocks the shop-floor worker
+      const enq = enqueueOfflineStageAction('submitStageAction', {
+        Action_Type: act,
+        items: batchItems,
+        Operator_Name: getWorkerName(),
+        Remark: remark
+      }, summary);
 
-        if (act === 'HANDOVER' && remainingStageQty === 0) {
-          if (APP.woModal.open && APP.woModal.woId === woId) {
-            closeBatchModal();
-          }
-          showToast(t('toast_stage_cleared') + autoDoneSuffix, 'success');
-          focusShopFloorScannerInput();
-        } else {
-          const msg = act === 'OUTPUT_DONE'
-            ? ('✅ +' + totalPcs + ' pcs (' + tStage(fromStage) + ')' + autoDoneSuffix)
-            : (t('toast_partial_handover', { qty: totalPcs, rem: remainingStageQty, stage: tStage(fromStage) }) + autoDoneSuffix);
-          showToast(msg, 'success');
-          if (APP.woModal.open && APP.woModal.woId === woId) {
-            renderWoTransferModal();
-          }
-        }
-      } catch (err) {
-        playScanBeep(false);
-        showToast(err.message, 'error');
-        setBatchButtonsBusy(scopeKey, false);
-        updateBatchSummary(scopeKey);
-      } finally {
-        isStageActionSubmitting = false;
-        setLoading(false);
+      playScanBeep(true);
+      const autoDoneSuffix = (enq.autoCompletedWos && enq.autoCompletedWos.length > 0)
+        ? (' 🏆 ' + enq.autoCompletedWos.join(', '))
+        : '';
+
+      if (APP.woModal.open && APP.woModal.woId === woId) {
+        closeBatchModal();
       }
+      const msg = act === 'OUTPUT_DONE'
+        ? ('✅ +' + totalPcs + ' pcs (' + tStage(fromStage) + ') · ' + t('sync_saved_local') + autoDoneSuffix)
+        : ('✅ Handover ' + totalPcs + ' pcs → ' + targetLbl + ' · ' + t('sync_saved_local') + autoDoneSuffix);
+      showToast(msg, 'success');
+      focusShopFloorScannerInput();
     }
 
     async function submitBatchTransfer(woId, fromStage, scopeKey) {
@@ -7632,7 +8418,7 @@
                 +
               </button>
             </div>
-            <div id="qk-err" class="text-xs font-bold text-rose-600 text-center"></div>
+            <div id="qk-err" role="alert" class="hidden rounded-xl bg-rose-600 text-white border-2 border-rose-800 px-3 py-2 text-xs sm:text-sm font-extrabold shadow-sm text-center"></div>
           </div>
 
           <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
@@ -7722,43 +8508,72 @@
       validateQuickPopupQty();
     }
 
-    function validateQuickPopupQty() {
+    function showQuickPopupErrorBanner(msg, focusQty) {
+      const errEl = document.getElementById('qk-err');
+      const qtyEl = document.getElementById('qk-qty');
+      if (errEl) {
+        if (msg) {
+          errEl.textContent = '⚠️ ' + msg;
+          errEl.classList.remove('hidden');
+          try { errEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) {}
+        } else {
+          errEl.textContent = '';
+          errEl.classList.add('hidden');
+        }
+      }
+      if (qtyEl && qtyEl.classList) {
+        const hasErr = Boolean(msg);
+        qtyEl.classList.toggle('border-rose-600', hasErr);
+        qtyEl.classList.toggle('bg-rose-50', hasErr);
+        qtyEl.classList.toggle('ring-2', hasErr);
+        qtyEl.classList.toggle('ring-rose-500', hasErr);
+        qtyEl.classList.toggle('text-rose-800', hasErr);
+        qtyEl.classList.toggle('border-blue-200', !hasErr);
+        qtyEl.classList.toggle('text-blue-900', !hasErr);
+        if (hasErr && focusQty) {
+          try { qtyEl.focus(); if (typeof qtyEl.select === 'function') qtyEl.select(); } catch (e) {}
+        }
+      }
+    }
+
+    function validateQuickPopupQty(focusOnError) {
       const d = APP.details.find(x => x.Detail_ID === APP.quickPopup.detailId);
       const qtyEl = document.getElementById('qk-qty');
-      const errEl = document.getElementById('qk-err');
       const doneBtnEl = document.getElementById('qk-done-btn');
       const btnEl = document.getElementById('qk-submit-btn');
       if (!d || !qtyEl) return false;
       const fromStage = APP.quickPopup.fromStage;
       const maxAvail = getDetailQtyAtStage(d, fromStage);
       const todoAvail = getDetailTodoAtStage(d, fromStage);
-      const val = Math.round(Number(qtyEl.value) || 0);
+      const rawStr = String(qtyEl.value == null ? '' : qtyEl.value).trim();
+      const val = rawStr === '' ? 0 : Math.round(Number(rawStr));
       let err = '';
-      if (val <= 0) err = t('err_qty_min');
+      if (!Number.isFinite(val) || val <= 0) err = t('err_qty_zero_banner');
       else if (val > maxAvail) err = t('err_qty_max', { stage: tStage(fromStage), max: maxAvail });
-      if (errEl) errEl.textContent = err;
+      showQuickPopupErrorBanner(err, Boolean(focusOnError));
       if (doneBtnEl) {
-        // Keep Log Done enabled whenever todoAvail > 0 (and input is valid 1..maxAvail); click validates 1 <= val <= todoAvail
-        const doneBlocked = Boolean(err) || todoAvail <= 0;
-        doneBtnEl.disabled = doneBlocked;
-        doneBtnEl.classList.toggle('opacity-50', doneBlocked);
-        doneBtnEl.classList.toggle('cursor-not-allowed', doneBlocked);
+        // Keep Log Done clickable when todoAvail > 0 so tapping on qty=0 actively focuses input & shows the red banner
+        const doneHardDisabled = todoAvail <= 0;
+        doneBtnEl.disabled = doneHardDisabled;
+        doneBtnEl.classList.toggle('opacity-50', doneHardDisabled);
+        doneBtnEl.classList.toggle('cursor-not-allowed', doneHardDisabled);
         if (err) doneBtnEl.textContent = t('btn_log_done_short');
         else if (todoAvail <= 0) doneBtnEl.textContent = t('btn_log_done_short') + ' (0)';
         else if (val > todoAvail) doneBtnEl.textContent = t('btn_log_done_short') + ' (' + t('max_label') + ' ' + todoAvail + ')';
         else doneBtnEl.textContent = t('btn_log_done_short') + ' (' + val + ')';
       }
       if (btnEl) {
-        btnEl.disabled = Boolean(err);
-        btnEl.classList.toggle('opacity-50', Boolean(err));
-        btnEl.textContent = err ? t('err_invalid_qty') : (t('btn_handover_short') + ' (' + val + ')');
+        // Keep Handover clickable so tapping with qty=0 shows clear validation banner & focuses input
+        btnEl.disabled = false;
+        btnEl.classList.toggle('opacity-80', Boolean(err));
+        btnEl.textContent = err ? (t('btn_handover_short') + ' (0)') : (t('btn_handover_short') + ' (' + val + ')');
       }
       return !err;
     }
 
     async function submitQuickItemAction(actionType) {
       if (isStageActionSubmitting) return;
-      if (!validateQuickPopupQty()) {
+      if (!validateQuickPopupQty(true)) {
         playScanBeep(false);
         return;
       }
@@ -7775,69 +8590,52 @@
       if (act === 'OUTPUT_DONE') {
         if (isCompletedStageCode(fromStage)) {
           playScanBeep(false);
-          return showToast(t('err_completed_stage'), 'warn');
+          showQuickPopupErrorBanner(t('err_completed_stage'), true);
+          return;
         }
         if (movedQty > todoAvail) {
           playScanBeep(false);
-          return showToast(t('err_only_todo_left', { todo: todoAvail }), 'warn');
+          showQuickPopupErrorBanner(t('err_only_todo_left', { todo: todoAvail }), true);
+          return;
         }
       } else if (!toStage || fromStage === toStage) {
         playScanBeep(false);
-        return showToast(t('err_choose_to_stage'), 'error');
+        showQuickPopupErrorBanner(t('err_choose_to_stage'), false);
+        return;
       }
 
-      isStageActionSubmitting = true;
-      setQuickButtonsBusy(true, act);
-      const busyMsg = act === 'OUTPUT_DONE'
-        ? ('Logging ' + movedQty + ' pcs Done for ' + d.ItemCode + '...')
-        : ('Handing over ' + movedQty + ' pcs of ' + d.ItemCode + '...');
-      setLoading(true, busyMsg);
-      try {
-        const res = await runServer('submitStageAction', {
-          requestId: createClientRequestId('quick'),
-          WO_ID: d.WO_ID,
-          Detail_ID: d.Detail_ID,
-          Action_Type: act,
-          From_Stage: fromStage,
-          To_Stage: act === 'OUTPUT_DONE' ? fromStage : toStage,
-          Moved_Qty: movedQty,
-          Defect_Rework_Qty: defectQty,
-          Operator_Name: getWorkerName(),
-          Remark: remark
-        });
-        if (!res || !res.ok) throw new Error((res && res.message) || 'Shop-floor action failed.');
-        playScanBeep(true);
-        await loadData(false);
+      const targetLbl = act === 'OUTPUT_DONE' ? tStage(fromStage) : tStage(toStage);
+      const summary = {
+        label: d.WO_ID + ' · ' + d.ItemCode + ' (' + (act === 'OUTPUT_DONE' ? 'Log Done' : 'Handover') + ' +' + movedQty + ' pcs → ' + targetLbl + ')',
+        woId: d.WO_ID,
+        actionType: act,
+        fromStage: fromStage,
+        toStage: targetLbl,
+        totalQty: movedQty,
+        itemCount: 1
+      };
 
-        const freshDetail = APP.details.find(x => x.Detail_ID === d.Detail_ID);
-        const remainingStageQty = freshDetail ? getDetailQtyAtStage(freshDetail, fromStage) : 0;
-        const autoDoneSuffix = res.autoCompletedWo ? (' 🏆 ' + res.autoCompletedWo) : '';
+      // Instant local queue save + optimistic UI (<50ms) — closes modal immediately without blocking worker
+      const enq = enqueueOfflineStageAction('submitStageAction', {
+        WO_ID: d.WO_ID,
+        Detail_ID: d.Detail_ID,
+        Action_Type: act,
+        From_Stage: fromStage,
+        To_Stage: act === 'OUTPUT_DONE' ? fromStage : toStage,
+        Moved_Qty: movedQty,
+        Defect_Rework_Qty: defectQty,
+        Operator_Name: getWorkerName(),
+        Remark: remark
+      }, summary);
 
-        if (act === 'HANDOVER' && remainingStageQty === 0) {
-          closeQuickSheet();
-          showToast(t('toast_stage_cleared') + autoDoneSuffix, 'success');
-          focusShopFloorScannerInput();
-          try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) {}
-        } else {
-          const msg = act === 'OUTPUT_DONE'
-            ? ('✅ +' + movedQty + ' pcs ' + d.ItemCode + ' (' + tStage(fromStage) + ')' + autoDoneSuffix)
-            : (t('toast_partial_handover', { qty: movedQty, rem: remainingStageQty, stage: tStage(fromStage) }) + autoDoneSuffix);
-          showToast(msg, 'success');
-          if (APP.quickPopup.open && APP.quickPopup.detailId === d.Detail_ID) {
-            APP.quickPopup.freshInput = true;
-            APP.quickPopup.fromStage = fromStage;
-            renderQuickItemTransferPopup();
-          }
-        }
-      } catch (err) {
-        playScanBeep(false);
-        showToast(err.message, 'error');
-        setQuickButtonsBusy(false);
-        validateQuickPopupQty();
-      } finally {
-        isStageActionSubmitting = false;
-        setLoading(false);
-      }
+      playScanBeep(true);
+      const autoDoneSuffix = (enq.autoCompletedWos && enq.autoCompletedWos.length > 0) ? (' 🏆 ' + enq.autoCompletedWos.join(', ')) : '';
+      closeQuickSheet();
+      const msg = act === 'OUTPUT_DONE'
+        ? ('✅ +' + movedQty + ' pcs ' + d.ItemCode + ' (' + tStage(fromStage) + ') · ' + t('sync_saved_local') + autoDoneSuffix)
+        : ('✅ ' + movedQty + ' pcs ' + d.ItemCode + ' → ' + targetLbl + ' · ' + t('sync_saved_local') + autoDoneSuffix);
+      showToast(msg, 'success');
+      focusShopFloorScannerInput();
     }
 
     async function submitQuickItemTransfer() {
@@ -7858,60 +8656,57 @@
     }
 
     async function advanceSingleDetail(detailId, fromStage, targetStage, customRemark) {
-      setLoading(true, 'Moving ' + detailId + ' → ' + targetStage + '...');
-      try {
-        const res = await runServer('transitionDetailStages', {
-          requestId: createClientRequestId('tr1'),
-          detailIds: [detailId],
-          fromStage: fromStage || APP.activeStage,
-          targetStage: targetStage,
-          updatedBy: getWorkerName(),
-          remarks: customRemark || '',
-          isRework: false
-        });
-        if (!res || !res.ok) throw new Error((res && res.message) || 'Transition failed');
-        playScanBeep(true);
-        let msg = 'Moved ' + detailId + ' → ' + targetStage + '!';
-        if (res.autoCompletedWos && res.autoCompletedWos.length > 0) {
-          msg += ' 🏆 Auto-completed WO: ' + res.autoCompletedWos.join(', ');
-        }
-        showToast(msg, 'success');
-        await loadData(false);
-      } catch (err) {
-        playScanBeep(false);
-        showToast(err.message, 'error');
-      } finally {
-        setLoading(false);
+      const src = fromStage || APP.activeStage;
+      const d = APP.details.find(x => x.Detail_ID === detailId);
+      const enq = enqueueOfflineStageAction('transitionDetailStages', {
+        detailIds: [detailId],
+        fromStage: src,
+        targetStage: targetStage,
+        updatedBy: getWorkerName(),
+        remarks: customRemark || '',
+        isRework: false
+      }, {
+        label: (d ? d.WO_ID + ' · ' : '') + detailId + ' → ' + tStage(targetStage),
+        woId: d ? d.WO_ID : '',
+        actionType: 'HANDOVER',
+        fromStage: src,
+        toStage: targetStage,
+        totalQty: d ? getDetailQtyAtStage(d, src) : 1,
+        itemCount: 1
+      });
+      playScanBeep(true);
+      let msg = 'Moved ' + detailId + ' → ' + targetStage + ' · ' + t('sync_saved_local');
+      if (enq.autoCompletedWos && enq.autoCompletedWos.length > 0) {
+        msg += ' 🏆 Auto-completed WO: ' + enq.autoCompletedWos.join(', ');
       }
+      showToast(msg, 'success');
     }
 
     async function advanceSelectedBatch(targetStage) {
       const ids = Array.from(APP.selectedDetails);
       if (ids.length === 0) return;
-      setLoading(true, 'Advancing ' + ids.length + ' items...');
-      try {
-        const res = await runServer('transitionDetailStages', {
-          requestId: createClientRequestId('trb'),
-          detailIds: ids,
-          fromStage: APP.activeStage,
-          targetStage: targetStage,
-          updatedBy: getWorkerName(),
-          isRework: false
-        });
-        if (!res || !res.ok) throw new Error((res && res.message) || 'Batch failed');
-        playScanBeep(true);
-        let msg = 'Moved ' + res.updatedCount + ' item(s) → ' + targetStage + '!';
-        if (res.autoCompletedWos && res.autoCompletedWos.length > 0) {
-          msg += ' 🏆 Auto-completed WO: ' + res.autoCompletedWos.join(', ');
-        }
-        showToast(msg, 'success');
-        await loadData(false);
-      } catch (err) {
-        playScanBeep(false);
-        showToast(err.message, 'error');
-      } finally {
-        setLoading(false);
+      APP.selectedDetails.clear();
+      const enq = enqueueOfflineStageAction('transitionDetailStages', {
+        detailIds: ids,
+        fromStage: APP.activeStage,
+        targetStage: targetStage,
+        updatedBy: getWorkerName(),
+        isRework: false
+      }, {
+        label: 'Batch ' + ids.length + ' item(s) → ' + tStage(targetStage),
+        woId: '',
+        actionType: 'HANDOVER',
+        fromStage: APP.activeStage,
+        toStage: targetStage,
+        totalQty: ids.length,
+        itemCount: ids.length
+      });
+      playScanBeep(true);
+      let msg = 'Moved ' + ids.length + ' item(s) → ' + targetStage + ' · ' + t('sync_saved_local');
+      if (enq.autoCompletedWos && enq.autoCompletedWos.length > 0) {
+        msg += ' 🏆 Auto-completed WO: ' + enq.autoCompletedWos.join(', ');
       }
+      showToast(msg, 'success');
     }
 
     function openReworkModal(detailId, fromStage) {
@@ -7951,26 +8746,25 @@
       const fromStage = (document.getElementById('rework-from-stage') || {}).value || APP.activeStage;
       const targetStage = document.getElementById('rework-target-stage').value;
       const remarks = document.getElementById('rework-remark-input').value.trim();
-      setLoading(true, 'Returning item for rework...');
-      try {
-        const res = await runServer('transitionDetailStages', {
-          requestId: createClientRequestId('trr'),
-          detailIds: [detailId],
-          fromStage: fromStage,
-          targetStage: targetStage,
-          updatedBy: getWorkerName(),
-          remarks: remarks,
-          isRework: true
-        });
-        if (!res || !res.ok) throw new Error((res && res.message) || 'Rework failed');
-        closeReworkModal();
-        showToast(detailId + ' sent back to ' + targetStage + '.', 'warn');
-        await loadData(false);
-      } catch (err) {
-        showToast(err.message, 'error');
-      } finally {
-        setLoading(false);
-      }
+      const d = APP.details.find(x => x.Detail_ID === detailId);
+      enqueueOfflineStageAction('transitionDetailStages', {
+        detailIds: [detailId],
+        fromStage: fromStage,
+        targetStage: targetStage,
+        updatedBy: getWorkerName(),
+        remarks: remarks,
+        isRework: true
+      }, {
+        label: 'Rework ' + (d ? d.WO_ID + ' · ' : '') + detailId + ' ↩ ' + tStage(targetStage),
+        woId: d ? d.WO_ID : '',
+        actionType: 'REWORK',
+        fromStage: fromStage,
+        toStage: targetStage,
+        totalQty: d ? getDetailQtyAtStage(d, fromStage) : 1,
+        itemCount: 1
+      });
+      closeReworkModal();
+      showToast(detailId + ' sent back to ' + targetStage + ' · ' + t('sync_saved_local'), 'warn');
     }
 
     function jumpToShopFloorStage(stageCode) {
